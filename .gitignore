@@ -1,0 +1,12 @@
+build/
+*.o
+*.d
+.DS_Store
+Binaries/
+Intermediate/
+DerivedDataCache/
+Saved/
+.vs/
+.vscode/
+*.sln
+*.xcworkspace

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Apex AAA Vehicle &amp; Driving Gameplay System</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <canvas id="glCanvas"></canvas>
+  <div id="speedLinesOverlay"></div>
+
+  <!-- Top Navigation & Mode Bar -->
+  <header class="top-bar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>APEX VEHICLE SYSTEM</span>
+      <span class="badge" id="activeCarName">Apex V10 GT</span>
+    </div>
+    <div class="top-actions">
+      <button id="btnModeDrive" class="nav-btn active">TEST TRACK</button>
+      <button id="btnModeGarage" class="nav-btn">3D GARAGE</button>
+      <button id="btnAudioToggle" class="nav-btn">AUDIO: OFF</button>
+      <button id="btnTouchToggle" class="nav-btn">TOUCH HUD</button>
+      <button id="btnCamCycle" class="nav-btn">CAM: CHASE [C]</button>
+    </div>
+  </header>
+
+  <!-- RACING HUD (Visible in Drive Mode) -->
+  <div id="driveHud">
+    <div class="hud-top-left glass-panel">
+      <div class="race-row">
+        <span class="pos-badge" id="hudPosition">1st / 2</span>
+        <span class="lap-badge" id="hudLap">LAP 1 / 3</span>
+      </div>
+      <div class="timer-grid">
+        <div><label>LAP</label><span id="hudLapTime">00:00.000</span></div>
+        <div><label>BEST</label><span id="hudBestTime">--:--.---</span></div>
+        <div><label>TOTAL</label><span id="hudTotalTime">00:00.000</span></div>
+      </div>
+      <div class="cp-row">
+        <span id="hudCheckpoint">CP 2 / 10</span>
+        <span id="hudCpDist">120 m</span>
+        <span id="hudProgressText">0%</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="hudProgressBar"></div></div>
+    </div>
+
+    <!-- Mini-map -->
+    <div class="hud-minimap glass-panel">
+      <canvas id="minimapCanvas" width="180" height="180"></canvas>
+      <div class="minimap-legend">
+        <span class="dot-you"></span>You &nbsp;
+        <span class="dot-remote"></span>Remote Ghost &nbsp;
+        <span class="dot-cp"></span>Next CP
+      </div>
+    </div>
+
+    <!-- Quick Car & Assist Controls -->
+    <div class="hud-quickbar glass-panel">
+      <button id="btnTransMode" class="mini-btn">AUTO [T]</button>
+      <button id="btnShiftDown" class="mini-btn">GEAR - [Q]</button>
+      <button id="btnShiftUp" class="mini-btn">GEAR + [E]</button>
+      <button id="btnLights" class="mini-btn">LIGHTS [L]</button>
+      <button id="btnLeftInd" class="mini-btn">◀ [Z]</button>
+      <button id="btnRightInd" class="mini-btn">▶ [X]</button>
+      <button id="btnABS" class="mini-btn active">ABS</button>
+      <button id="btnTCS" class="mini-btn active">TCS</button>
+      <button id="btnSpeedUnit" class="mini-btn">KM/H</button>
+      <button id="btnRepair" class="mini-btn">REPAIR</button>
+      <button id="btnReset" class="mini-btn">RESET [R]</button>
+    </div>
+
+    <!-- Bottom-Right Digital Tachometer / Speedometer / Nitro -->
+    <div class="hud-cluster glass-panel">
+      <div class="cluster-top">
+        <div class="speed-block">
+          <div class="speed-num" id="hudSpeed">0</div>
+          <div class="speed-unit" id="hudSpeedUnit">KM/H</div>
+        </div>
+        <div class="gear-block" id="hudGearBox">
+          <div class="gear-num" id="hudGear">1</div>
+          <div class="gear-mode" id="hudTransBadge">AUTO</div>
+        </div>
+      </div>
+      <div class="meter-row">
+        <label>RPM</label>
+        <div class="meter-track"><div class="meter-fill rpm-fill" id="hudRpmBar"></div></div>
+        <span id="hudRpmVal">900</span>
+      </div>
+      <div class="meter-row">
+        <label>NITRO</label>
+        <div class="meter-track"><div class="meter-fill nitro-fill" id="hudNitroBar"></div></div>
+        <span id="hudBoostVal">0.0 bar</span>
+      </div>
+      <div class="status-pills">
+        <span class="pill" id="pillABS">ABS</span>
+        <span class="pill" id="pillTCS">TCS</span>
+        <span class="pill" id="pillDrift">DRIFT</span>
+        <span class="pill" id="pillDmg">100%</span>
+      </div>
+    </div>
+
+    <!-- Controls Help Hint -->
+    <div class="controls-hint glass-panel">
+      <strong>Drive:</strong> W/S Throttle/Brake · A/D Steer · Space Handbrake · Shift Nitro · E/Q Shift · C Camera · Mouse Drag Look
+    </div>
+
+    <!-- Optional On-Screen Touch HUD -->
+    <div id="touchOverlay" class="hidden">
+      <button class="touch-btn" id="touchLeft" data-action="left">◀</button>
+      <button class="touch-btn" id="touchRight" data-action="right">▶</button>
+      <button class="touch-btn touch-nitro" id="touchNitro" data-action="nitro">N2O</button>
+      <button class="touch-btn touch-hb" id="touchHandbrake" data-action="handbrake">HB</button>
+      <button class="touch-btn touch-brake" id="touchBrake" data-action="brake">BRK</button>
+      <button class="touch-btn touch-gas" id="touchGas" data-action="gas">GAS</button>
+    </div>
+  </div>
+
+  <!-- 3D GARAGE & SHOWROOM UI (Visible in Garage Mode) -->
+  <div id="garageUi" class="hidden">
+    <aside class="garage-left glass-panel">
+      <div class="wallet-row">
+        <span>CREDITS: <strong id="garageCredits">$350,000</strong></span>
+        <button id="btnAddCredits" class="mini-btn">+ $100K</button>
+      </div>
+      <h3>VEHICLE SHOWROOM</h3>
+      <div id="carList" class="car-list"></div>
+
+      <div class="showroom-controls">
+        <button id="btnAutoRotate" class="mini-btn active">AUTO ROTATE</button>
+        <button id="btnInteriorView" class="mini-btn">INTERIOR VIEW</button>
+        <button id="btnBuyCar" class="primary-btn">PURCHASE</button>
+        <button id="btnDriveCar" class="accent-btn">DRIVE ON TRACK</button>
+      </div>
+
+      <h4>STATS &amp; COMPARISON</h4>
+      <div class="stats-panel" id="garageStats"></div>
+      <div class="compare-row">
+        <label>Compare vs:</label>
+        <select id="compareSelect"></select>
+      </div>
+      <div id="compareDeltas" class="compare-deltas"></div>
+    </aside>
+
+    <aside class="garage-right glass-panel">
+      <h3>CUSTOMIZATION &amp; UPGRADES</h3>
+      <div class="tab-bar">
+        <button class="tab-btn active" data-tab="visual">VISUAL</button>
+        <button class="tab-btn" data-tab="upgrades">UPGRADES</button>
+        <button class="tab-btn" data-tab="tuning">TUNING</button>
+      </div>
+
+      <div id="tabVisual" class="tab-body">
+        <label>Paint Color &amp; Finish</label>
+        <div class="row-inline">
+          <input type="color" id="paintPicker" value="#e01e1a" />
+          <select id="finishSelect">
+            <option value="0">Gloss Metallic</option>
+            <option value="1">Matte</option>
+            <option value="2">Satin</option>
+            <option value="3">Pearlescent</option>
+            <option value="4">Carbon Chrome</option>
+          </select>
+        </div>
+        <label>Body Kit</label>
+        <select id="bodyKitSelect">
+          <option value="0">Stock</option>
+          <option value="1">Street Aero ($4,500)</option>
+          <option value="2">Widebody GT ($11,000)</option>
+          <option value="3">Track Carbon ($18,500)</option>
+        </select>
+        <label>Spoiler / Wing</label>
+        <select id="spoilerSelect">
+          <option value="0">None</option>
+          <option value="1">Lip Spoiler ($1,800)</option>
+          <option value="2">GT Wing ($5,200)</option>
+          <option value="3">Swan-Neck Track Wing ($9,400)</option>
+        </select>
+        <label>Wheels &amp; Rims</label>
+        <select id="rimSelect">
+          <option value="0">Stock 5-Spoke</option>
+          <option value="1">Multi-Spoke Mesh</option>
+          <option value="2">Deep Dish Drift</option>
+          <option value="3">Forged Monoblock</option>
+          <option value="4">Aero Disc</option>
+          <option value="5">Center-Lock Race</option>
+        </select>
+        <label>Tire Compound</label>
+        <select id="tireSelect">
+          <option value="0">Street ($1,200)</option>
+          <option value="1">Sport ($2,600)</option>
+          <option value="2">Semi-Slick ($5,400)</option>
+          <option value="3">Racing Slick ($8,800)</option>
+          <option value="4">Drift Compound ($3,800)</option>
+          <option value="5">All-Weather ($2,400)</option>
+        </select>
+        <label>Exhaust System</label>
+        <select id="exhaustSelect">
+          <option value="0">Stock Single</option>
+          <option value="1">Dual Sport ($2,200)</option>
+          <option value="2">Quad Titanium ($6,500)</option>
+          <option value="3">Center-Exit Race ($8,900)</option>
+        </select>
+        <label>Underbody Neon &amp; Window Tint</label>
+        <div class="row-inline">
+          <input type="checkbox" id="neonCheck" /> <span>Neon</span>
+          <input type="color" id="neonPicker" value="#00d8ff" />
+        </div>
+        <input type="range" id="tintRange" min="0" max="0.95" step="0.05" value="0.35" />
+      </div>
+
+      <div id="tabUpgrades" class="tab-body hidden">
+        <label>Engine Stage</label>
+        <select id="engStage" data-part="engine"><option value="0">Stock</option><option value="1">Stage 1</option><option value="2">Stage 2</option><option value="3">Stage 3</option></select>
+        <label>Turbocharger Stage</label>
+        <select id="turboStage" data-part="turbo"><option value="0">Stock</option><option value="1">Stage 1</option><option value="2">Stage 2</option><option value="3">Stage 3</option></select>
+        <label>Brake Kit Stage</label>
+        <select id="brakeStage" data-part="brake"><option value="0">Stock</option><option value="1">Stage 1</option><option value="2">Stage 2</option><option value="3">Stage 3</option></select>
+        <label>Transmission Stage</label>
+        <select id="transStage" data-part="trans"><option value="0">Stock</option><option value="1">Stage 1</option><option value="2">Stage 2</option><option value="3">Stage 3</option></select>
+        <label>Suspension Stage</label>
+        <select id="suspStage" data-part="susp"><option value="0">Stock</option><option value="1">Stage 1</option><option value="2">Stage 2</option><option value="3">Stage 3</option></select>
+      </div>
+
+      <div id="tabTuning" class="tab-body hidden">
+        <label>Ride Height (<span id="lblRide">0</span> mm)</label>
+        <input type="range" id="tuneRide" min="-35" max="25" step="1" value="0" />
+        <label>Camber (<span id="lblCamber">-1.2</span> deg)</label>
+        <input type="range" id="tuneCamber" min="-6.0" max="0" step="0.2" value="-1.2" />
+        <label>Final Drive Scale (<span id="lblFinalDrive">1.00</span>x)</label>
+        <input type="range" id="tuneFinalDrive" min="0.80" max="1.25" step="0.01" value="1.00" />
+        <label>Brake Bias Front (<span id="lblBrakeBias">64</span>%)</label>
+        <input type="range" id="tuneBrakeBias" min="0.45" max="0.78" step="0.01" value="0.64" />
+        <label>Diff Lock (<span id="lblDiffLock">50</span>%)</label>
+        <input type="range" id="tuneDiffLock" min="0.10" max="1.00" step="0.05" value="0.50" />
+      </div>
+      <div id="garageMsg" class="garage-msg"></div>
+    </aside>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
