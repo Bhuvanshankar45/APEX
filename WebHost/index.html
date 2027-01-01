@@ -24,7 +24,10 @@
       <button id="btnModeDrive" class="nav-btn active">DRIVE</button>
       <button id="btnMissions" class="nav-btn mission-nav-btn">MISSIONS</button>
       <button id="btnRaceModes" class="nav-btn">RACE MODES</button>
+      <button id="btnRankings" class="nav-btn">CAR RANKINGS</button>
       <button id="btnWorldMap" class="nav-btn">WORLD MAP [M]</button>
+      <button id="btnImportGlbTop" class="nav-btn" title="Load a Blender-exported .glb 3D car model">IMPORT .GLB</button>
+      <input type="file" id="glbFileInput" accept=".glb" class="hidden" />
       <button id="btnModeGarage" class="nav-btn">3D GARAGE</button>
       <select id="weatherSelect" class="nav-select" title="Dynamic Weather">
         <option value="Clear">☀ Clear</option>
@@ -247,14 +250,78 @@
     </div>
   </div>
 
+  <!-- SPEC RANKING LEADERBOARD MODAL -->
+  <div id="rankingsModal" class="modal-backdrop hidden">
+    <div class="modal-card world-map-card glass-panel">
+      <div class="modal-head">
+        <h2>CAR SPEC RANKINGS &amp; TIER LEADERBOARD</h2>
+        <div class="row-inline">
+          <select id="rankSortSelect" class="nav-select">
+            <option value="rank">Sort: Overall Spec Rank</option>
+            <option value="topSpeed">Sort: Top Speed</option>
+            <option value="hp">Sort: Horsepower (HP)</option>
+            <option value="zeroTo100">Sort: Fastest 0-100</option>
+            <option value="grip">Sort: Handling / Grip</option>
+          </select>
+          <select id="rankBrandSelect" class="nav-select">
+            <option value="ALL">All Manufacturers</option>
+            <option value="Bugatti">Bugatti</option>
+            <option value="Koenigsegg">Koenigsegg</option>
+            <option value="Pagani">Pagani</option>
+            <option value="Lamborghini">Lamborghini</option>
+            <option value="Ferrari">Ferrari</option>
+            <option value="McLaren">McLaren</option>
+            <option value="Porsche">Porsche</option>
+            <option value="Chevrolet">Chevrolet</option>
+            <option value="Nissan">Nissan</option>
+          </select>
+          <button id="btnCloseRankings" class="mini-btn">✕ CLOSE</button>
+        </div>
+      </div>
+      <div class="rankings-table-wrap">
+        <table class="rankings-table">
+          <thead>
+            <tr>
+              <th>RANK</th><th>TIER</th><th>MODEL</th><th>BRAND</th><th>HP</th><th>TOP SPEED</th><th>0-100</th><th>HP/TON</th><th>PI</th><th>ACTION</th>
+            </tr>
+          </thead>
+          <tbody id="rankingsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <!-- 3D GARAGE & SHOWROOM UI -->
   <div id="garageUi" class="hidden">
     <aside class="garage-left glass-panel">
       <div class="wallet-row">
-        <span>CREDITS: <strong id="garageCredits">$350,000</strong></span>
-        <button id="btnAddCredits" class="mini-btn">+ $100K</button>
+        <span>CREDITS: <strong id="garageCredits">$1,250,000</strong></span>
+        <button id="btnAddCredits" class="mini-btn">+ $250K</button>
       </div>
-      <h3>VEHICLE SHOWROOM</h3>
+      <div class="row-inline" style="justify-content:space-between;">
+        <h3>RANKED VEHICLE SHOWROOM</h3>
+        <button id="btnImportGlb" class="mini-btn" title="Import custom Blender .glb model">IMPORT .GLB</button>
+      </div>
+      <div class="filter-row">
+        <select id="sortCarsSelect">
+          <option value="rank">Rank #1→#12</option>
+          <option value="topSpeed">Top Speed</option>
+          <option value="hp">Horsepower</option>
+          <option value="zeroTo100">0-100s</option>
+        </select>
+        <select id="brandFilterSelect">
+          <option value="ALL">All Brands</option>
+          <option value="Bugatti">Bugatti</option>
+          <option value="Koenigsegg">Koenigsegg</option>
+          <option value="Pagani">Pagani</option>
+          <option value="Lamborghini">Lamborghini</option>
+          <option value="Ferrari">Ferrari</option>
+          <option value="McLaren">McLaren</option>
+          <option value="Porsche">Porsche</option>
+          <option value="Chevrolet">Chevrolet</option>
+          <option value="Nissan">Nissan</option>
+        </select>
+      </div>
       <div id="carList" class="car-list"></div>
 
       <div class="showroom-controls">
@@ -369,6 +436,7 @@
     </aside>
   </div>
 
+  <script src="/glb-importer.js"></script>
   <script src="/standalone-sim.js"></script>
   <script src="/app.js"></script>
 </body>

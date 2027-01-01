@@ -229,3 +229,31 @@ html, body {
 .reward-xp { font-size: 18px; font-weight: 800; color: #38bdf8; align-self: center; }
 .reward-break { font-size: 12px; color: #b7c9e2; margin-bottom: 12px; }
 .mission-reward-line { margin-top: 8px; font-size: 12px; font-weight: 800; color: #34d399; }
+
+/* Ranked Specs & Tier Badges */
+.filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.filter-row select {
+  padding: 5px 6px; border-radius: 6px; background: #101928;
+  border: 1px solid rgba(255,255,255,0.18); color: #eef3fb; font-size: 11px;
+}
+.car-list { max-height: 225px; overflow-y: auto; padding-right: 3px; }
+.rank-badge {
+  display: inline-block; font-size: 10px; font-weight: 900; padding: 1px 5px;
+  border-radius: 4px; margin-right: 5px; background: rgba(255,255,255,0.1); color: #fff;
+}
+.tier-pill {
+  display: inline-block; font-size: 10px; font-weight: 900; padding: 2px 6px; border-radius: 5px;
+}
+.tier-sp { background: linear-gradient(135deg, #f59e0b, #ef4444); color: #fff; }
+.tier-s { background: linear-gradient(135deg, #8b5cf6, #ec4899); color: #fff; }
+.tier-a { background: linear-gradient(135deg, #06b6d4, #2563eb); color: #fff; }
+.tier-b { background: rgba(16, 185, 129, 0.25); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45); }
+
+.rankings-table-wrap { max-height: 440px; overflow-y: auto; }
+.rankings-table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
+.rankings-table th {
+  position: sticky; top: 0; background: #0c1424; color: #7ae9ff;
+  font-size: 10px; letter-spacing: 0.08em; padding: 9px 8px; border-bottom: 1px solid rgba(255,255,255,0.15);
+}
+.rankings-table td { padding: 9px 8px; border-bottom: 1px solid rgba(255,255,255,0.08); color: #e2ecf8; }
+.rankings-table tr:hover td { background: rgba(0, 216, 255, 0.08); }

@@ -43,56 +43,117 @@
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(r).padStart(3, '0')}`;
   }
 
-  const CATALOG = [
+  const RAW_CATALOG = [
     {
-      id: 'supercar_apex_v10', name: 'Apex V10 GT', manufacturer: 'Apex Motors', class: 'Supercar',
-      price: 185000, owned: true, hp: 630, torque: 600, weight: 1420, topSpeed: 332, zeroTo100: 3.1, pi: 815,
-      length: 4.54, width: 1.96, height: 1.19, wheelbase: 2.67, trackWidth: 1.66, frontBias: 0.44, tireR: 0.34,
+      id: 'bugatti_chiron_ss', name: 'Bugatti Chiron Super Sport 300+', manufacturer: 'Bugatti', class: 'Hypercar', silhouette: 'hyper_w16',
+      price: 3900000, owned: false, hp: 1600, torque: 1600, weight: 1978, topSpeed: 490, zeroTo100: 2.1,
+      length: 4.54, width: 2.04, height: 1.21, wheelbase: 2.71, trackWidth: 1.72, frontBias: 0.44, tireR: 0.35,
+      redline: 7100, idle: 900, gears: [3.20, 2.22, 1.66, 1.30, 1.04, 0.85, 0.70], finalDrive: 3.40,
+      hasTurbo: true, maxBoost: 1.90, maxSteerDeg: 29, grip: 1.46, driftRet: 0.72, noseSlope: 0.48, cabinScale: 0.96,
+      paint: [0.06, 0.08, 0.12, 1.0], finish: 4
+    },
+    {
+      id: 'koenigsegg_jesko', name: 'Koenigsegg Jesko Absolut', manufacturer: 'Koenigsegg', class: 'Hypercar', silhouette: 'hyper_w16',
+      price: 3400000, owned: false, hp: 1600, torque: 1500, weight: 1390, topSpeed: 482, zeroTo100: 2.15,
+      length: 4.71, width: 2.03, height: 1.21, wheelbase: 2.70, trackWidth: 1.73, frontBias: 0.44, tireR: 0.35,
+      redline: 8500, idle: 1000, gears: [3.15, 2.25, 1.72, 1.38, 1.12, 0.92, 0.76, 0.63], finalDrive: 3.35,
+      hasTurbo: true, maxBoost: 1.85, maxSteerDeg: 30, grip: 1.48, driftRet: 0.74, noseSlope: 0.54, cabinScale: 0.94,
+      paint: [0.85, 0.88, 0.92, 1.0], finish: 0
+    },
+    {
+      id: 'pagani_huayra_r', name: 'Pagani Huayra R', manufacturer: 'Pagani', class: 'Hypercar', silhouette: 'pagani_twin',
+      price: 3100000, owned: false, hp: 850, torque: 750, weight: 1050, topSpeed: 370, zeroTo100: 2.4,
+      length: 4.78, width: 2.05, height: 1.16, wheelbase: 2.80, trackWidth: 1.72, frontBias: 0.44, tireR: 0.34,
+      redline: 9000, idle: 1150, gears: [3.18, 2.28, 1.70, 1.34, 1.08, 0.88], finalDrive: 3.65,
+      hasTurbo: false, maxBoost: 0, maxSteerDeg: 31, grip: 1.56, driftRet: 0.70, noseSlope: 0.52, cabinScale: 0.90,
+      paint: [0.10, 0.14, 0.24, 1.0], finish: 4
+    },
+    {
+      id: 'lambo_revuelto', name: 'Lamborghini Revuelto V12', manufacturer: 'Lamborghini', class: 'Hypercar', silhouette: 'lambo_wedge',
+      price: 608000, owned: false, hp: 1001, torque: 1062, weight: 1772, topSpeed: 355, zeroTo100: 2.5,
+      length: 4.95, width: 2.03, height: 1.16, wheelbase: 2.78, trackWidth: 1.72, frontBias: 0.44, tireR: 0.35,
+      redline: 9500, idle: 1050, gears: [3.30, 2.30, 1.70, 1.32, 1.04, 0.85, 0.71, 0.60], finalDrive: 3.65,
+      hasTurbo: false, maxBoost: 0, maxSteerDeg: 31, grip: 1.44, driftRet: 0.74, noseSlope: 0.58, cabinScale: 0.92,
+      paint: [0.96, 0.36, 0.04, 1.0], finish: 3
+    },
+    {
+      id: 'ferrari_sf90_xx', name: 'Ferrari SF90 XX Stradale', manufacturer: 'Ferrari', class: 'Supercar', silhouette: 'lambo_wedge',
+      price: 850000, owned: false, hp: 1016, torque: 804, weight: 1560, topSpeed: 340, zeroTo100: 2.3,
+      length: 4.85, width: 2.01, height: 1.22, wheelbase: 2.65, trackWidth: 1.68, frontBias: 0.45, tireR: 0.34,
+      redline: 8300, idle: 950, gears: [3.32, 2.28, 1.68, 1.30, 1.04, 0.86, 0.72, 0.62], finalDrive: 3.70,
+      hasTurbo: true, maxBoost: 1.35, maxSteerDeg: 31, grip: 1.45, driftRet: 0.73, noseSlope: 0.50, cabinScale: 0.95,
+      paint: [0.86, 0.06, 0.08, 1.0], finish: 0
+    },
+    {
+      id: 'lambo_huracan_sto', name: 'Lamborghini Huracán STO', manufacturer: 'Lamborghini', class: 'Supercar', silhouette: 'lambo_wedge',
+      price: 340000, owned: true, hp: 631, torque: 565, weight: 1339, topSpeed: 325, zeroTo100: 2.9,
+      length: 4.55, width: 1.94, height: 1.22, wheelbase: 2.62, trackWidth: 1.67, frontBias: 0.43, tireR: 0.34,
       redline: 8500, idle: 950, gears: [3.35, 2.28, 1.66, 1.28, 1.03, 0.85, 0.72], finalDrive: 3.85,
-      hasTurbo: false, maxBoost: 0, maxSteerDeg: 32, grip: 1.32, driftRet: 0.72, noseSlope: 0.46, cabinScale: 1.0,
-      paint: [0.88, 0.12, 0.12, 1.0], finish: 0
+      hasTurbo: false, maxBoost: 0, maxSteerDeg: 32, grip: 1.42, driftRet: 0.73, noseSlope: 0.56, cabinScale: 0.95,
+      paint: [0.06, 0.54, 0.88, 1.0], finish: 0
     },
     {
-      id: 'hypercar_valkyrie_x1', name: 'Valkyrie X1', manufacturer: 'Nordic Hyperworks', class: 'Hypercar',
-      price: 480000, owned: false, hp: 1180, torque: 920, weight: 1280, topSpeed: 412, zeroTo100: 2.2, pi: 975,
-      length: 4.68, width: 2.02, height: 1.12, wheelbase: 2.74, trackWidth: 1.72, frontBias: 0.45, tireR: 0.35,
-      redline: 8900, idle: 1000, gears: [3.25, 2.24, 1.68, 1.32, 1.06, 0.88, 0.74, 0.62], finalDrive: 3.55,
-      hasTurbo: true, maxBoost: 1.65, maxSteerDeg: 30, grip: 1.44, driftRet: 0.76, noseSlope: 0.52, cabinScale: 1.0,
-      paint: [0.09, 0.52, 0.94, 1.0], finish: 3
+      id: 'mclaren_765lt', name: 'McLaren 765LT', manufacturer: 'McLaren', class: 'Supercar', silhouette: 'pagani_twin',
+      price: 382000, owned: false, hp: 755, torque: 800, weight: 1339, topSpeed: 330, zeroTo100: 2.7,
+      length: 4.60, width: 1.93, height: 1.16, wheelbase: 2.67, trackWidth: 1.66, frontBias: 0.43, tireR: 0.34,
+      redline: 8200, idle: 920, gears: [3.28, 2.26, 1.64, 1.26, 1.00, 0.83, 0.70], finalDrive: 3.75,
+      hasTurbo: true, maxBoost: 1.45, maxSteerDeg: 32, grip: 1.41, driftRet: 0.72, noseSlope: 0.50, cabinScale: 0.94,
+      paint: [0.95, 0.45, 0.05, 1.0], finish: 3
     },
     {
-      id: 'sports_kurogane_rs', name: 'Kurogane RS', manufacturer: 'Kurogane Dynamics', class: 'Sports Car',
-      price: 82000, owned: true, hp: 480, torque: 465, weight: 1310, topSpeed: 298, zeroTo100: 3.8, pi: 710,
-      length: 4.38, width: 1.84, height: 1.27, wheelbase: 2.57, trackWidth: 1.58, frontBias: 0.51, tireR: 0.325,
-      redline: 7900, idle: 850, gears: [3.55, 2.32, 1.65, 1.24, 0.98, 0.78], finalDrive: 4.10,
-      hasTurbo: false, maxBoost: 0, maxSteerDeg: 34, grip: 1.24, driftRet: 0.72, noseSlope: 0.36, cabinScale: 1.04,
-      paint: [0.95, 0.75, 0.10, 1.0], finish: 0
+      id: 'porsche_911_gt3rs', name: 'Porsche 911 GT3 RS (992)', manufacturer: 'Porsche', class: 'Racing Car', silhouette: 'gt_rear',
+      price: 245000, owned: false, hp: 518, torque: 465, weight: 1450, topSpeed: 296, zeroTo100: 3.0,
+      length: 4.57, width: 1.90, height: 1.32, wheelbase: 2.46, trackWidth: 1.62, frontBias: 0.39, tireR: 0.345,
+      redline: 9000, idle: 950, gears: [3.42, 2.34, 1.72, 1.34, 1.08, 0.89, 0.75], finalDrive: 3.95,
+      hasTurbo: false, maxBoost: 0, maxSteerDeg: 33, grip: 1.54, driftRet: 0.71, noseSlope: 0.40, cabinScale: 1.00,
+      paint: [0.92, 0.94, 0.96, 1.0], finish: 0
     },
     {
-      id: 'muscle_ironclad_v8', name: 'Ironclad V8 Hellcat', manufacturer: 'Ironclad Detroit', class: 'Muscle Car',
-      price: 95000, owned: true, hp: 797, torque: 920, weight: 1860, topSpeed: 318, zeroTo100: 3.5, pi: 760,
-      length: 4.88, width: 1.98, height: 1.36, wheelbase: 2.94, trackWidth: 1.67, frontBias: 0.55, tireR: 0.355,
-      redline: 6500, idle: 750, gears: [3.75, 2.36, 1.62, 1.21, 0.96, 0.75], finalDrive: 3.45,
-      hasTurbo: true, maxBoost: 0.95, maxSteerDeg: 33, grip: 1.18, driftRet: 0.68, noseSlope: 0.24, cabinScale: 1.10,
-      paint: [0.16, 0.17, 0.21, 1.0], finish: 1
+      id: 'chevy_corvette_z06', name: 'Chevrolet Corvette C8 Z06', manufacturer: 'Chevrolet', class: 'Supercar', silhouette: 'lambo_wedge',
+      price: 115000, owned: true, hp: 670, torque: 623, weight: 1560, topSpeed: 314, zeroTo100: 2.6,
+      length: 4.69, width: 2.02, height: 1.23, wheelbase: 2.72, trackWidth: 1.68, frontBias: 0.42, tireR: 0.345,
+      redline: 8600, idle: 900, gears: [3.38, 2.26, 1.64, 1.26, 1.00, 0.82, 0.69, 0.59], finalDrive: 3.80,
+      hasTurbo: false, maxBoost: 0, maxSteerDeg: 32, grip: 1.36, driftRet: 0.74, noseSlope: 0.44, cabinScale: 0.96,
+      paint: [0.94, 0.76, 0.08, 1.0], finish: 0
     },
     {
-      id: 'drift_sakura_s15', name: 'Sakura S15 Spec-D', manufacturer: 'Sakura Tuning', class: 'Drift Car',
-      price: 112000, owned: true, hp: 560, torque: 540, weight: 1235, topSpeed: 288, zeroTo100: 3.6, pi: 745,
+      id: 'nissan_gtr_nismo', name: 'Nissan GT-R Nismo (R35)', manufacturer: 'Nissan', class: 'Sports Car', silhouette: 'jdm_coupe',
+      price: 220000, owned: true, hp: 600, torque: 652, weight: 1720, topSpeed: 315, zeroTo100: 2.7,
+      length: 4.69, width: 1.90, height: 1.37, wheelbase: 2.78, trackWidth: 1.60, frontBias: 0.54, tireR: 0.345,
+      redline: 7100, idle: 850, gears: [3.48, 2.30, 1.65, 1.25, 0.98, 0.78], finalDrive: 3.70,
+      hasTurbo: true, maxBoost: 1.38, maxSteerDeg: 33, grip: 1.34, driftRet: 0.73, noseSlope: 0.32, cabinScale: 1.04,
+      paint: [0.78, 0.80, 0.84, 1.0], finish: 2
+    },
+    {
+      id: 'chevy_camaro_zl1', name: 'Chevrolet Camaro ZL1 1LE', manufacturer: 'Chevrolet', class: 'Muscle Car', silhouette: 'muscle',
+      price: 88000, owned: true, hp: 650, torque: 881, weight: 1735, topSpeed: 318, zeroTo100: 3.4,
+      length: 4.78, width: 1.90, height: 1.34, wheelbase: 2.81, trackWidth: 1.63, frontBias: 0.54, tireR: 0.345,
+      redline: 6500, idle: 750, gears: [3.65, 2.34, 1.62, 1.20, 0.96, 0.76], finalDrive: 3.55,
+      hasTurbo: true, maxBoost: 0.95, maxSteerDeg: 33, grip: 1.26, driftRet: 0.72, noseSlope: 0.25, cabinScale: 1.08,
+      paint: [0.12, 0.14, 0.18, 1.0], finish: 1
+    },
+    {
+      id: 'nissan_silvia_s15', name: 'Nissan Silvia S15 Spec-R Drift', manufacturer: 'Nissan', class: 'Drift Car', silhouette: 'jdm_coupe',
+      price: 68000, owned: true, hp: 560, torque: 540, weight: 1235, topSpeed: 288, zeroTo100: 3.6,
       length: 4.44, width: 1.88, height: 1.26, wheelbase: 2.53, trackWidth: 1.62, frontBias: 0.53, tireR: 0.32,
       redline: 8000, idle: 1050, gears: [3.40, 2.25, 1.58, 1.22, 1.00, 0.84], finalDrive: 4.30,
-      hasTurbo: true, maxBoost: 1.55, maxSteerDeg: 46, grip: 1.18, driftRet: 0.84, noseSlope: 0.36, cabinScale: 1.0,
-      paint: [0.95, 0.32, 0.60, 1.0], finish: 0
-    },
-    {
-      id: 'racing_lemans_lmpr', name: 'LeMans LMP-R', manufacturer: 'Apex Motorsport', class: 'Racing Car',
-      price: 360000, owned: false, hp: 920, torque: 705, weight: 960, topSpeed: 378, zeroTo100: 2.4, pi: 945,
-      length: 4.72, width: 1.99, height: 1.04, wheelbase: 2.86, trackWidth: 1.70, frontBias: 0.45, tireR: 0.34,
-      redline: 9300, idle: 1400, gears: [3.18, 2.25, 1.70, 1.35, 1.11, 0.94, 0.80], finalDrive: 3.65,
-      hasTurbo: true, maxBoost: 1.45, maxSteerDeg: 28, grip: 1.54, driftRet: 0.66, noseSlope: 0.54, cabinScale: 0.88,
-      paint: [0.96, 0.96, 0.99, 1.0], finish: 0
+      hasTurbo: true, maxBoost: 1.55, maxSteerDeg: 46, grip: 1.18, driftRet: 0.84, noseSlope: 0.34, cabinScale: 1.02,
+      paint: [0.92, 0.20, 0.55, 1.0], finish: 0
     }
   ];
+
+  function computeBaseSpecScore(c) {
+    const pwrToWt = c.hp / (c.weight / 1000);
+    return Math.round(pwrToWt * 0.44 + c.topSpeed * 0.78 + (10 - c.zeroTo100) * 32 + c.grip * 115);
+  }
+  const CATALOG = RAW_CATALOG
+    .map(c => ({ ...c, pi: computeBaseSpecScore(c), hpPerTon: Math.round(c.hp / (c.weight / 1000)) }))
+    .sort((a, b) => b.pi - a.pi)
+    .map((c, idx) => ({
+      ...c,
+      rank: idx + 1,
+      tier: idx < 4 ? 'S+' : (idx < 8 ? 'S' : (idx < 11 ? 'A' : 'B'))
+    }));
 
   // ---- GTA-Style Open-World City Street Grid + Airport Runway + Bayfront Ocean ----
   const AVENUE_COORDS = [-320, -160, 0, 160, 320];
@@ -228,7 +289,7 @@
     Fog: { grip: 0.90, wetness: 0.25, fog: 0.0042, rain: 0, snow: 0 }
   };
 
-  // ---- Smooth-Normal Automotive Mesh Generator ----
+  // ---- High-Poly Smooth-Normal Sculpted Automotive Mesh Generator (18-pt Organic Loft + Aero Details) ----
   function computeSmoothNormals(verts, tris) {
     const n = new Float32Array(verts.length);
     for (let i = 0; i < tris.length; i += 3) {
@@ -250,18 +311,30 @@
 
   function buildSmoothLoftedSection(section, stations) {
     const verts = [], tris = [];
-    const ringOf = s => [
-      [s.x, -s.wLow, s.zBot],
-      [s.x, -s.wMid * 0.98, lerp(s.zBot, s.zMid, 0.45)],
-      [s.x, -s.wMid, s.zMid],
-      [s.x, -lerp(s.wMid, s.wTop, 0.55), lerp(s.zMid, s.zTop, 0.68)],
-      [s.x, -s.wTop * 0.55, s.zTop + 0.025],
-      [s.x,  s.wTop * 0.55, s.zTop + 0.025],
-      [s.x,  lerp(s.wMid, s.wTop, 0.55), lerp(s.zMid, s.zTop, 0.68)],
-      [s.x,  s.wMid, s.zMid],
-      [s.x,  s.wMid * 0.98, lerp(s.zBot, s.zMid, 0.45)],
-      [s.x,  s.wLow, s.zBot]
-    ];
+    const ringOf = s => {
+      const wL = s.wLow, wM = s.wMid, wT = s.wTop, bZ = s.zBot, mZ = s.zMid, tZ = s.zTop;
+      const cH = s.crown || 0.032;
+      return [
+        [s.x, -wL * 0.94, bZ],
+        [s.x, -wM * 0.97, lerp(bZ, mZ, 0.28)],
+        [s.x, -wM * 1.01, lerp(bZ, mZ, 0.62)],
+        [s.x, -wM,        mZ],
+        [s.x, -lerp(wM, wT, 0.34), lerp(mZ, tZ, 0.42)],
+        [s.x, -lerp(wM, wT, 0.68), lerp(mZ, tZ, 0.78)],
+        [s.x, -wT * 0.78, tZ + cH * 0.45],
+        [s.x, -wT * 0.40, tZ + cH * 0.95],
+        [s.x,  0.0,       tZ + cH],
+        [s.x,  wT * 0.40, tZ + cH * 0.95],
+        [s.x,  wT * 0.78, tZ + cH * 0.45],
+        [s.x,  lerp(wM, wT, 0.68), lerp(mZ, tZ, 0.78)],
+        [s.x,  lerp(wM, wT, 0.34), lerp(mZ, tZ, 0.42)],
+        [s.x,  wM,        mZ],
+        [s.x,  wM * 1.01, lerp(bZ, mZ, 0.62)],
+        [s.x,  wM * 0.97, lerp(bZ, mZ, 0.28)],
+        [s.x,  wL * 0.94, bZ],
+        [s.x,  0.0,       bZ - 0.015]
+      ];
+    };
     const rings = stations.map(ringOf);
     const ptsPerRing = rings[0].length;
     for (const r of rings) for (const pt of r) verts.push(...pt);
@@ -274,11 +347,11 @@
       }
     }
     const fCenterIdx = verts.length / 3, fS = stations[0];
-    verts.push(fS.x + 0.04, 0, (fS.zBot + fS.zTop) * 0.5);
+    verts.push(fS.x + 0.05, 0, (fS.zBot + fS.zTop) * 0.5);
     for (let k = 0; k < ptsPerRing; k++) tris.push(fCenterIdx, (k + 1) % ptsPerRing, k);
 
     const bCenterIdx = verts.length / 3, bS = stations[stations.length - 1], bOff = (rings.length - 1) * ptsPerRing;
-    verts.push(bS.x - 0.03, 0, (bS.zBot + bS.zTop) * 0.5);
+    verts.push(bS.x - 0.04, 0, (bS.zBot + bS.zTop) * 0.5);
     for (let k = 0; k < ptsPerRing; k++) tris.push(bCenterIdx, bOff + k, bOff + ((k + 1) % ptsPerRing));
 
     return { section, verts, norms: computeSmoothNormals(verts, tris), tris };
@@ -333,33 +406,40 @@
 
     const body = mkSec(0);
     const wide = prof.bodyKit === 2 ? 1.07 : 1.0;
-    const noseDrop = car.noseSlope * 0.17;
+    const noseDrop = car.noseSlope * 0.19;
+    const archF = car.silhouette === 'lambo_wedge' ? 1.05 : 1.02;
     buildLoftedHull(body.verts, body.norms, body.tris, [
-      { x:  hl * 1.03, wLow: hw * 0.72 * wide, wMid: hw * 0.80 * wide, wTop: hw * 0.62, zBot: zBase + 0.04, zMid: zBase + h * (0.22 - noseDrop), zTop: zBase + h * (0.28 - noseDrop) },
-      { x:  hl * 0.84, wLow: hw * 0.88 * wide, wMid: hw * 0.96 * wide, wTop: hw * 0.78, zBot: zBase + 0.04, zMid: zBase + h * 0.39, zTop: zBase + h * 0.45 },
-      { x:  hl * 0.58, wLow: hw * 0.94 * wide, wMid: hw * 1.00 * wide, wTop: hw * 0.83, zBot: zBase + 0.05, zMid: zBase + h * 0.47, zTop: zBase + h * 0.53 },
-      { x:  hl * 0.28, wLow: hw * 0.90,        wMid: hw * 0.93,        wTop: hw * 0.82, zBot: zBase + 0.04, zMid: zBase + h * 0.46, zTop: zBase + h * 0.54 },
-      { x: -hl * 0.06, wLow: hw * 0.91,        wMid: hw * 0.94,        wTop: hw * 0.83, zBot: zBase + 0.04, zMid: zBase + h * 0.48, zTop: zBase + h * 0.55 },
-      { x: -hl * 0.46, wLow: hw * 0.95 * wide, wMid: hw * 1.01 * wide, wTop: hw * 0.86, zBot: zBase + 0.05, zMid: zBase + h * 0.53, zTop: zBase + h * 0.59 },
-      { x: -hl * 0.82, wLow: hw * 0.92 * wide, wMid: hw * 0.97 * wide, wTop: hw * 0.81, zBot: zBase + 0.07, zMid: zBase + h * 0.52, zTop: zBase + h * 0.57 },
-      { x: -hl * 1.02, wLow: hw * 0.80 * wide, wMid: hw * 0.86 * wide, wTop: hw * 0.74, zBot: zBase + 0.13, zMid: zBase + h * 0.46, zTop: zBase + h * 0.51 }
+      { x:  hl * 1.04, wLow: hw * 0.68 * wide, wMid: hw * 0.77 * wide, wTop: hw * 0.56, zBot: zBase + 0.03, zMid: zBase + h * (0.20 - noseDrop), zTop: zBase + h * (0.25 - noseDrop), crown: 0.02 },
+      { x:  hl * 0.90, wLow: hw * 0.86 * wide, wMid: hw * 0.95 * wide, wTop: hw * 0.75, zBot: zBase + 0.04, zMid: zBase + h * (0.34 - noseDrop * 0.4), zTop: zBase + h * 0.40 },
+      { x:  hl * 0.68, wLow: hw * 0.95 * wide * archF, wMid: hw * 1.02 * wide * archF, wTop: hw * 0.84, zBot: zBase + 0.04, zMid: zBase + h * 0.46, zTop: zBase + h * 0.52 },
+      { x:  hl * 0.44, wLow: hw * 0.93 * wide, wMid: hw * 0.99 * wide, wTop: hw * 0.83, zBot: zBase + 0.04, zMid: zBase + h * 0.47, zTop: zBase + h * 0.54 },
+      { x:  hl * 0.18, wLow: hw * 0.89,        wMid: hw * 0.92,        wTop: hw * 0.82, zBot: zBase + 0.04, zMid: zBase + h * 0.46, zTop: zBase + h * 0.54 },
+      { x: -hl * 0.16, wLow: hw * 0.91,        wMid: hw * 0.95,        wTop: hw * 0.83, zBot: zBase + 0.04, zMid: zBase + h * 0.49, zTop: zBase + h * 0.56 },
+      { x: -hl * 0.46, wLow: hw * 0.96 * wide * archF, wMid: hw * 1.03 * wide * archF, wTop: hw * 0.87, zBot: zBase + 0.05, zMid: zBase + h * 0.54, zTop: zBase + h * 0.60 },
+      { x: -hl * 0.72, wLow: hw * 0.95 * wide, wMid: hw * 1.01 * wide, wTop: hw * 0.84, zBot: zBase + 0.06, zMid: zBase + h * 0.53, zTop: zBase + h * 0.59 },
+      { x: -hl * 0.92, wLow: hw * 0.88 * wide, wMid: hw * 0.94 * wide, wTop: hw * 0.79, zBot: zBase + 0.09, zMid: zBase + h * 0.50, zTop: zBase + h * 0.55 },
+      { x: -hl * 1.03, wLow: hw * 0.78 * wide, wMid: hw * 0.85 * wide, wTop: hw * 0.72, zBot: zBase + 0.14, zMid: zBase + h * 0.45, zTop: zBase + h * 0.50, crown: 0.015 }
     ]);
     buildLoftedHull(body.verts, body.norms, body.tris, [
-      { x:  hl * 0.30, wLow: hw * 0.77, wMid: hw * 0.73, wTop: hw * 0.66, zBot: zBase + h * 0.53, zMid: zBase + h * 0.64 * car.cabinScale, zTop: zBase + h * 0.70 * car.cabinScale },
-      { x:  hl * 0.04, wLow: hw * 0.75, wMid: hw * 0.69, wTop: hw * 0.58, zBot: zBase + h * 0.55, zMid: zBase + h * 0.87 * car.cabinScale, zTop: zBase + h * 0.93 * car.cabinScale },
-      { x: -hl * 0.38, wLow: hw * 0.75, wMid: hw * 0.69, wTop: hw * 0.56, zBot: zBase + h * 0.55, zMid: zBase + h * 0.84 * car.cabinScale, zTop: zBase + h * 0.90 * car.cabinScale },
-      { x: -hl * 0.78, wLow: hw * 0.77, wMid: hw * 0.71, wTop: hw * 0.61, zBot: zBase + h * 0.54, zMid: zBase + h * 0.59 * car.cabinScale, zTop: zBase + h * 0.62 * car.cabinScale }
+      { x:  hl * 0.34, wLow: hw * 0.77, wMid: hw * 0.74, wTop: hw * 0.66, zBot: zBase + h * 0.52, zMid: zBase + h * 0.62 * car.cabinScale, zTop: zBase + h * 0.69 * car.cabinScale },
+      { x:  hl * 0.12, wLow: hw * 0.76, wMid: hw * 0.70, wTop: hw * 0.59, zBot: zBase + h * 0.54, zMid: zBase + h * 0.85 * car.cabinScale, zTop: zBase + h * 0.92 * car.cabinScale },
+      { x: -hl * 0.14, wLow: hw * 0.75, wMid: hw * 0.68, wTop: hw * 0.56, zBot: zBase + h * 0.55, zMid: zBase + h * 0.89 * car.cabinScale, zTop: zBase + h * 0.95 * car.cabinScale },
+      { x: -hl * 0.44, wLow: hw * 0.76, wMid: hw * 0.70, wTop: hw * 0.58, zBot: zBase + h * 0.55, zMid: zBase + h * 0.82 * car.cabinScale, zTop: zBase + h * 0.87 * car.cabinScale },
+      { x: -hl * 0.78, wLow: hw * 0.78, wMid: hw * 0.72, wTop: hw * 0.62, zBot: zBase + h * 0.54, zMid: zBase + h * 0.59 * car.cabinScale, zTop: zBase + h * 0.62 * car.cabinScale }
     ]);
-    addBox(body.verts, body.norms, body.tris, hl * 0.22, -hw * 0.94, zBase + h * 0.58, 0.08, 0.12, 0.045);
-    addBox(body.verts, body.norms, body.tris, hl * 0.22,  hw * 0.94, zBase + h * 0.58, 0.08, 0.12, 0.045);
+    addBox(body.verts, body.norms, body.tris, hl * 0.24, -hw * 0.95, zBase + h * 0.58, 0.09, 0.12, 0.04);
+    addBox(body.verts, body.norms, body.tris, hl * 0.24,  hw * 0.95, zBase + h * 0.58, 0.09, 0.12, 0.04);
+    if (car.class === 'Hypercar') {
+      addBox(body.verts, body.norms, body.tris, -hl * 0.28, 0, zBase + h * 0.94 * car.cabinScale, 0.34, 0.16, 0.055);
+    }
     sections.push(body);
 
     const glass = mkSec(1);
     buildLoftedHull(glass.verts, glass.norms, glass.tris, [
-      { x:  hl * 0.44, wLow: hw * 0.76, wMid: hw * 0.72, wTop: hw * 0.65, zBot: zBase + h * 0.52, zMid: zBase + h * 0.60 * car.cabinScale, zTop: zBase + h * 0.64 * car.cabinScale },
-      { x:  hl * 0.06, wLow: hw * 0.77, wMid: hw * 0.71, wTop: hw * 0.60, zBot: zBase + h * 0.55, zMid: zBase + h * 0.84 * car.cabinScale, zTop: zBase + h * 0.89 * car.cabinScale },
-      { x: -hl * 0.36, wLow: hw * 0.77, wMid: hw * 0.71, wTop: hw * 0.59, zBot: zBase + h * 0.55, zMid: zBase + h * 0.81 * car.cabinScale, zTop: zBase + h * 0.86 * car.cabinScale },
-      { x: -hl * 0.70, wLow: hw * 0.75, wMid: hw * 0.69, wTop: hw * 0.60, zBot: zBase + h * 0.54, zMid: zBase + h * 0.61 * car.cabinScale, zTop: zBase + h * 0.64 * car.cabinScale }
+      { x:  hl * 0.46, wLow: hw * 0.75, wMid: hw * 0.72, wTop: hw * 0.64, zBot: zBase + h * 0.52, zMid: zBase + h * 0.59 * car.cabinScale, zTop: zBase + h * 0.63 * car.cabinScale },
+      { x:  hl * 0.10, wLow: hw * 0.78, wMid: hw * 0.72, wTop: hw * 0.61, zBot: zBase + h * 0.54, zMid: zBase + h * 0.85 * car.cabinScale, zTop: zBase + h * 0.90 * car.cabinScale },
+      { x: -hl * 0.36, wLow: hw * 0.78, wMid: hw * 0.72, wTop: hw * 0.60, zBot: zBase + h * 0.55, zMid: zBase + h * 0.82 * car.cabinScale, zTop: zBase + h * 0.87 * car.cabinScale },
+      { x: -hl * 0.72, wLow: hw * 0.75, wMid: hw * 0.70, wTop: hw * 0.61, zBot: zBase + h * 0.54, zMid: zBase + h * 0.61 * car.cabinScale, zTop: zBase + h * 0.64 * car.cabinScale }
     ]);
     sections.push(glass);
 
@@ -377,14 +457,19 @@
     sections.push(seats);
 
     const kit = mkSec(5);
-    addBox(kit.verts, kit.norms, kit.tris, hl * 1.02, 0, zBase + h * 0.16, 0.04, hw * 0.54, 0.08);
-    if (prof.bodyKit > 0) {
-      const reach = prof.bodyKit === 3 ? 0.16 : 0.10;
-      addBox(kit.verts, kit.norms, kit.tris, hl + reach * 0.5, 0, zBase + 0.04, reach, hw * 0.96, 0.025);
-      addBox(kit.verts, kit.norms, kit.tris, 0, -hw * 0.98 * wide, zBase + 0.05, car.wheelbase * 0.38, 0.07, 0.025);
-      addBox(kit.verts, kit.norms, kit.tris, 0,  hw * 0.98 * wide, zBase + 0.05, car.wheelbase * 0.38, 0.07, 0.025);
+    addBox(kit.verts, kit.norms, kit.tris, hl * 1.03, 0, zBase + h * 0.16, 0.04, hw * 0.56, 0.08);
+    addBox(kit.verts, kit.norms, kit.tris, 0.02, -hw * 0.94, zBase + h * 0.36, 0.55, 0.025, h * 0.14);
+    addBox(kit.verts, kit.norms, kit.tris, 0.02,  hw * 0.94, zBase + h * 0.36, 0.55, 0.025, h * 0.14);
+    for (let dy = -0.56; dy <= 0.57; dy += 0.28) {
+      addBox(kit.verts, kit.norms, kit.tris, -hl - 0.04, dy * hw, zBase + 0.11, 0.13, 0.018, 0.09);
     }
-    addBox(kit.verts, kit.norms, kit.tris, -hl - 0.04, 0, zBase + 0.09, 0.11, hw * 0.78, 0.05);
+    if (prof.bodyKit > 0) {
+      const reach = prof.bodyKit === 3 ? 0.17 : 0.11;
+      addBox(kit.verts, kit.norms, kit.tris, hl + reach * 0.5, 0, zBase + 0.04, reach, hw * 0.97, 0.025);
+      addBox(kit.verts, kit.norms, kit.tris, 0, -hw * 0.99 * wide, zBase + 0.05, car.wheelbase * 0.38, 0.07, 0.025);
+      addBox(kit.verts, kit.norms, kit.tris, 0,  hw * 0.99 * wide, zBase + 0.05, car.wheelbase * 0.38, 0.07, 0.025);
+    }
+    addBox(kit.verts, kit.norms, kit.tris, -hl - 0.04, 0, zBase + 0.08, 0.12, hw * 0.80, 0.04);
     sections.push(kit);
 
     if (prof.spoiler > 0) {
@@ -479,11 +564,11 @@
   });
 
   const aiRivals = [
-    { name: 'Racer_Valkyrie', car: 'Valkyrie X1', wpIdx: 1, pos: [60, 0, 0], yawDeg: 0, speedMs: 30, spin: 0, lap: 1, color: [0.15, 0.58, 0.95, 1] },
-    { name: 'Kuro_Drifter', car: 'Sakura S15', wpIdx: 2, pos: [140, 0, 0], yawDeg: 0, speedMs: 26, spin: 0, lap: 1, color: [0.95, 0.30, 0.58, 1] },
-    { name: 'LMP_Proto', car: 'LeMans LMP-R', wpIdx: 3, pos: [320, 40, 0], yawDeg: 90, speedMs: 32, spin: 0, lap: 1, color: [0.94, 0.95, 0.98, 1] },
-    { name: 'Detroit_V8', car: 'Ironclad V8', wpIdx: 4, pos: [320, 140, 0], yawDeg: 90, speedMs: 25, spin: 0, lap: 1, color: [0.96, 0.62, 0.12, 1] },
-    { name: 'Apex_Shadow', car: 'Kurogane RS', wpIdx: 5, pos: [260, 320, 0], yawDeg: 180, speedMs: 27, spin: 0, lap: 1, color: [0.18, 0.88, 0.52, 1] }
+    { name: 'Chiron_SS300', car: 'Bugatti Chiron SS', wpIdx: 1, pos: [60, 0, 0], yawDeg: 0, speedMs: 32, spin: 0, lap: 1, color: [0.08, 0.12, 0.22, 1] },
+    { name: 'Pagani_Zonda', car: 'Pagani Huayra R', wpIdx: 2, pos: [140, 0, 0], yawDeg: 0, speedMs: 30, spin: 0, lap: 1, color: [0.14, 0.42, 0.88, 1] },
+    { name: 'Lambo_V12', car: 'Lamborghini Revuelto', wpIdx: 3, pos: [320, 40, 0], yawDeg: 90, speedMs: 31, spin: 0, lap: 1, color: [0.96, 0.36, 0.04, 1] },
+    { name: 'Corvette_Z06', car: 'Corvette C8 Z06', wpIdx: 4, pos: [320, 140, 0], yawDeg: 90, speedMs: 28, spin: 0, lap: 1, color: [0.94, 0.76, 0.08, 1] },
+    { name: 'Nismo_R35', car: 'Nissan GT-R Nismo', wpIdx: 5, pos: [260, 320, 0], yawDeg: 180, speedMs: 27, spin: 0, lap: 1, color: [0.80, 0.82, 0.86, 1] }
   ];
 
   const TRAFFIC_COLORS = [
@@ -512,13 +597,13 @@
     weather: 'Clear',
     timeOfDay: 15.5,
     gpsTarget: null,
-    credits: 350000,
+    credits: 1250000,
     xp: 0,
     level: 1,
     wins: 0,
     missionsDone: 0,
-    selectedId: 'supercar_apex_v10',
-    compareId: 'hypercar_valkyrie_x1',
+    selectedId: 'lambo_huracan_sto',
+    compareId: 'bugatti_chiron_ss',
     meshVersion: 1,
     useMph: false,
     absOn: true,
@@ -549,7 +634,7 @@
   // Load saved career progress (credits, owned cars, XP, level) from localStorage
   function saveCareer() {
     try {
-      localStorage.setItem('apex_horizon_save_v1', JSON.stringify({
+      localStorage.setItem('apex_horizon_save_v2', JSON.stringify({
         credits: sim.credits, xp: sim.xp, level: sim.level, wins: sim.wins, missionsDone: sim.missionsDone,
         owned: CATALOG.filter(c => c.owned).map(c => c.id), profiles
       }));
@@ -557,7 +642,7 @@
   }
   function loadCareer() {
     try {
-      const raw = localStorage.getItem('apex_horizon_save_v1');
+      const raw = localStorage.getItem('apex_horizon_save_v2');
       if (!raw) return;
       const d = JSON.parse(raw);
       if (typeof d.credits === 'number') sim.credits = d.credits;
@@ -620,12 +705,14 @@
     const hp = c.hp * engMul;
     const torque = c.torque * engMul;
     const topSpeed = (c.topSpeed + p.engStage * 12 + p.turboStage * 14 - aeroTopPenalty) / (p.finalDrive * 0.35 + 0.65);
-    const zeroTo100 = clamp(c.zeroTo100 / Math.sqrt(engMul) / Math.sqrt(p.finalDrive), 1.7, 8.5);
+    const zeroTo100 = clamp(c.zeroTo100 / Math.sqrt(engMul) / Math.sqrt(p.finalDrive), 1.65, 8.5);
     const handling = clamp(72 + (c.grip - 1.1) * 65 + p.spoiler * 3.5 + p.bodyKit * 2.5 + p.suspStage * 2.5 + (p.tire === 3 ? 8 : 0), 30, 99);
     const braking = clamp(68 + p.brakeStage * 7 + (c.grip - 1.1) * 35, 35, 99);
     const weight = c.weight - (p.bodyKit === 3 ? 45 : 0) - (p.exhaust >= 2 ? 12 : 0);
-    const pi = Math.round(c.pi + p.engStage * 22 + p.turboStage * 20 + p.tire * 4 + p.suspStage * 10);
-    return { hp, torque, weight, topSpeed, zeroTo100, handling, braking, pi };
+    const hpPerTon = Math.round(hp / (weight / 1000));
+    const pi = Math.round(hpPerTon * 0.44 + topSpeed * 0.78 + (10 - zeroTo100) * 32 + c.grip * 115 + p.engStage * 22 + p.turboStage * 20);
+    const tier = pi >= 960 ? 'S+' : (pi >= 840 ? 'S' : (pi >= 740 ? 'A' : 'B'));
+    return { hp, torque, weight, topSpeed, zeroTo100, handling, braking, pi, hpPerTon, tier, rank: c.rank, manufacturer: c.manufacturer };
   }
 
   function stepSim(dt) {

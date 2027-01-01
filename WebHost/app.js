@@ -41,6 +41,13 @@
     }
     return o;
   }
+  function mat4Ortho(l, r, b, t, n, f) {
+    const lr = 1 / (l - r), bt = 1 / (b - t), nf = 1 / (n - f);
+    return new Float32Array([
+      -2*lr, 0, 0, 0,  0, -2*bt, 0, 0,  0, 0, 2*nf, 0,
+      (l+r)*lr, (t+b)*bt, (f+n)*nf, 1
+    ]);
+  }
   function ueToGlPos(p) { return [p[1], p[2], -p[0]]; }
   function quatRotateVec(q, v) {
     const tx = 2*(q[1]*v[2] - q[2]*v[1]), ty = 2*(q[2]*v[0] - q[0]*v[2]), tz = 2*(q[0]*v[1] - q[1]*v[0]);
@@ -69,15 +76,29 @@
     return new Float32Array([gX[0],gX[1],gX[2],0, gY[0],gY[1],gY[2],0, gZ[0],gZ[1],gZ[2],0, gP[0],gP[1],gP[2],1]);
   }
 
-  // ---- Main Realistic Scene Shader (Sky FBM Clouds, Wet-Asphalt Normal Map, Headlight Spots, Glass Skyscrapers) ----
+  // ---- Real-Time 2048x2048 Shadow Depth Pass + PEAK GRAPHICS Dual-Layer Clearcoat & Atmospheric Shader ----
+  const shadowVsSrc = `#version 300 es
+  layout(location=0) in vec3 aPosUE;
+  uniform mat4 uLightVP;
+  uniform mat4 uModel;
+  void main() {
+    vec3 posGL = vec3(aPosUE.y, aPosUE.z, -aPosUE.x);
+    gl_Position = uLightVP * uModel * vec4(posGL, 1.0);
+  }`;
+  const shadowFsSrc = `#version 300 es
+  precision mediump float;
+  void main() {}`;
+
   const vsSrc = `#version 300 es
   layout(location=0) in vec3 aPosUE;
   layout(location=1) in vec3 aNormUE;
   uniform mat4 uViewProj;
+  uniform mat4 uLightViewProj;
   uniform mat4 uModel;
   out vec3 vNormal;
   out vec3 vWorldPos;
   out vec3 vLocalPos;
+  out vec4 vLightSpacePos;
   void main() {
     vLocalPos = aPosUE;
     vec3 posGL = vec3(aPosUE.y, aPosUE.z, -aPosUE.x);
@@ -85,6 +106,7 @@
     vec4 wp = uModel * vec4(posGL, 1.0);
     vWorldPos = wp.xyz;
     vNormal = normalize(mat3(uModel) * normGL);
+    vLightSpacePos = uLightViewProj * wp;
     gl_Position = uViewProj * wp;
   }`;
 
@@ -93,6 +115,8 @@
   in vec3 vNormal;
   in vec3 vWorldPos;
   in vec3 vLocalPos;
+  in vec4 vLightSpacePos;
+  uniform sampler2D uShadowMap;
   uniform vec4 uColor;
   uniform vec3 uCamPos;
   uniform vec3 uSunDir;
@@ -127,6 +151,30 @@
     float v = 0.0, a = 0.5;
     for (int i = 0; i < 4; i++) { v += a * noise2(p); p *= 2.03; a *= 0.5; }
     return v;
+  }
+
+  vec3 sampleEnvReflection(vec3 R, vec3 L1) {
+    float up = clamp(R.y * 0.5 + 0.5, 0.0, 1.0);
+    vec3 env = mix(uHorizonColor * 0.9, uSkyColor * 1.18, pow(up, 0.6));
+    float sd = max(dot(R, L1), 0.0);
+    env += vec3(1.4, 1.25, 1.0) * pow(sd, 48.0) * (1.0 - uNightFactor * 0.7);
+    if (R.y < 0.0) env *= 0.42;
+    return env;
+  }
+
+  float sampleShadowPCF(vec3 N, vec3 L) {
+    vec3 proj = vLightSpacePos.xyz / max(0.0001, vLightSpacePos.w) * 0.5 + 0.5;
+    if (proj.x < 0.02 || proj.x > 0.98 || proj.y < 0.02 || proj.y > 0.98 || proj.z > 0.995) return 1.0;
+    float bias = max(0.0018 * (1.0 - abs(dot(N, L))), 0.00055);
+    float texel = 1.0 / 2048.0;
+    float vis = 0.0;
+    for (int x = -1; x <= 1; x++) {
+      for (int y = -1; y <= 1; y++) {
+        float d = texture(uShadowMap, proj.xy + vec2(float(x), float(y)) * texel).r;
+        vis += (proj.z - bias > d) ? 0.0 : 1.0;
+      }
+    }
+    return vis / 9.0;
   }
 
   void main() {
@@ -211,13 +259,16 @@
       met = 0.72; rough = 0.07;
     }
 
-    float diff = max(dot(N, L1), 0.0) * 0.92 + max(dot(N, L2), 0.0) * 0.28 + uAmbient;
+    float shadow = sampleShadowPCF(N, L1);
+    float sunVis = mix(0.28 + uNightFactor * 0.52, 1.0, shadow);
+    float diff = max(dot(N, L1), 0.0) * 1.02 * sunVis + max(dot(N, L2), 0.0) * 0.30 + uAmbient;
     vec3 H = normalize(L1 + V);
-    float shininess = mix(240.0, 12.0, rough);
-    float spec = pow(max(dot(N, H), 0.0), shininess) * mix(0.24, 1.65, met);
-    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.4) * (0.28 + 0.64 * met);
-    vec3 envReflect = mix(uHorizonColor, uSkyColor, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
-    vec3 col = baseCol * diff + vec3(1.0, 0.97, 0.92) * spec + envReflect * fresnel * (1.0 - rough * 0.62);
+    float shininess = mix(260.0, 14.0, rough);
+    float spec = pow(max(dot(N, H), 0.0), shininess) * mix(0.26, 1.85, met) * sunVis;
+    float clearCoat = pow(max(dot(N, H), 0.0), 460.0) * (0.45 + 0.95 * met) * sunVis;
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2) * (0.28 + 0.68 * met);
+    vec3 envReflect = sampleEnvReflection(reflect(-V, N), L1);
+    vec3 col = baseCol * diff + vec3(1.0, 0.97, 0.92) * (spec + clearCoat) + envReflect * fresnel * (1.0 - rough * 0.58);
     col += baseCol * em;
 
     // Analytical Car Headlight Cones + Brake Tail Glow + Streetlamp Pools on Road
@@ -270,24 +321,29 @@
   }
 
   void main() {
-    vec3 col = texture(uSceneTex, vUV).rgb;
+    vec2 dirC = vUV - vec2(0.5);
+    float ca = uSpeedRatio * 0.0022;
+    vec3 col = vec3(
+      texture(uSceneTex, vUV + dirC * ca).r,
+      texture(uSceneTex, vUV).g,
+      texture(uSceneTex, vUV - dirC * ca).b
+    );
     vec3 bloom = vec3(0.0);
     float wSum = 0.0;
-    for (int x = -2; x <= 2; x++) {
-      for (int y = -2; y <= 2; y++) {
-        vec3 s = texture(uSceneTex, vUV + vec2(float(x), float(y)) * uTexelSize * 2.8).rgb;
+    for (int x = -3; x <= 3; x++) {
+      for (int y = -3; y <= 3; y++) {
+        vec3 s = texture(uSceneTex, vUV + vec2(float(x), float(y)) * uTexelSize * 2.4).rgb;
         float lum = dot(s, vec3(0.2126, 0.7152, 0.0722));
-        float w = smoothstep(0.82, 1.5, lum);
+        float w = smoothstep(0.78, 1.45, lum);
         bloom += s * w;
         wSum += 1.0;
       }
     }
     col += (bloom / wSum) * uBloomStrength;
-    // ACES Filmic Tone Mapping + crisp contrast + subtle cinematic vignette
-    col = aces(col * 1.08);
+    col = aces(col * 1.12);
     vec2 vig = vUV * (1.0 - vUV);
-    float vFactor = pow(clamp(vig.x * vig.y * 16.0, 0.0, 1.0), 0.14 + uSpeedRatio * 0.12);
-    col *= mix(0.82, 1.0, vFactor);
+    float vFactor = pow(clamp(vig.x * vig.y * 16.0, 0.0, 1.0), 0.14 + uSpeedRatio * 0.14);
+    col *= mix(0.80, 1.0, vFactor);
     outColor = vec4(col, 1.0);
   }`;
 
@@ -301,10 +357,16 @@
   }
 
   const prog = linkProg(vsSrc, fsSrc);
+  const shadowProg = linkProg(shadowVsSrc, shadowFsSrc);
   const postProg = linkProg(postVsSrc, postFsSrc);
+
+  const sLightVPLoc = gl.getUniformLocation(shadowProg, 'uLightVP');
+  const sModelLoc = gl.getUniformLocation(shadowProg, 'uModel');
 
   gl.useProgram(prog);
   const uViewProj = gl.getUniformLocation(prog, 'uViewProj');
+  const uLightViewProj = gl.getUniformLocation(prog, 'uLightViewProj');
+  const uShadowMap = gl.getUniformLocation(prog, 'uShadowMap');
   const uModel = gl.getUniformLocation(prog, 'uModel');
   const uColor = gl.getUniformLocation(prog, 'uColor');
   const uCamPos = gl.getUniformLocation(prog, 'uCamPos');
@@ -336,6 +398,20 @@
   gl.bindBuffer(gl.ARRAY_BUFFER, quadVbo);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  // 2048x2048 Sun Shadow Depth Map FBO
+  const SHADOW_RES = 2048;
+  const shadowFBO = gl.createFramebuffer();
+  const shadowTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, SHADOW_RES, SHADOW_RES, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFBO);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowTex, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
   // Offscreen FBO (RGBA16F if available for true HDR bloom, else RGBA8)
   const hasHalfFloat = !!gl.getExtension('EXT_color_buffer_float');
@@ -392,6 +468,16 @@
     q([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],[0,0,1]);
     q([x0,y1,z0],[x1,y1,z0],[x1,y0,z0],[x0,y0,z0],[0,0,-1]);
   }
+  function buildConeArrays(verts, norms, tris, cx, cy, cz, r, h, segs) {
+    const base = verts.length / 3;
+    verts.push(cx, cy, cz + h); norms.push(0, 0, 1);
+    for (let i = 0; i <= segs; i++) {
+      const a = (i / segs) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+      verts.push(cx + c * r, cy + s * r, cz);
+      norms.push(c * 0.78, s * 0.78, 0.62);
+    }
+    for (let i = 0; i < segs; i++) tris.push(base, base + 1 + i, base + 2 + i);
+  }
   function makeBoxMesh(cx, cy, cz, hx, hy, hz) {
     const v=[], n=[], t=[]; buildBoxArrays(v, n, t, cx, cy, cz, hx, hy, hz);
     return uploadMesh({ verts:v, norms:n, tris:t, section:0 });
@@ -422,8 +508,10 @@
   let citySidewalkMesh=null, cityParkMesh=null, cityTreeTrunkMesh=null, cityTreeLeafMesh=null;
   let cityLampPoleMesh=null, cityLampBulbMesh=null, signalGreenMesh=null, signalRedMesh=null;
   let cityBeachMesh=null, cityOceanMesh=null, cityNeonSignMesh=null;
+  let cityMountainMesh=null, cityPierMesh=null, cityYachtMesh=null, cityPalmLeafMesh=null, cityBridgeMesh=null;
   let buildingGroups = [], cpMeshes = [];
   let playerMeshes=null, remoteMeshes=null, garageCarMesh=null, loadedMeshVersion=-1;
+  const customGlbChassisByVehicle = {};
   const smokeParticles=[], dustParticles=[], airStreaks=[], rainDrops=[];
   for (let i=0; i<260; i++) rainDrops.push({ x:Math.random(), y:Math.random(), l:14+Math.random()*20, s:0.7+Math.random()*0.7 });
 
@@ -433,6 +521,7 @@
     const sV=[],sN=[],sT=[], pV=[],pN=[],pT=[], trV=[],trN=[],trT=[], lfV=[],lfN=[],lfT=[];
     const lpV=[],lpN=[],lpT=[], lbV=[],lbN=[],lbT=[], sgV=[],sgN=[],sgT=[], srV=[],srN=[],srT=[];
     const bhV=[],bhN=[],bhT=[], ocV=[],ocN=[],ocT=[], nsV=[],nsN=[],nsT=[];
+    const mtV=[],mtN=[],mtT=[], prV=[],prN=[],prT=[], ytV=[],ytN=[],ytT=[], plV=[],plN=[],plT=[], brV=[],brN=[],brT=[];
 
     const pushQuad = (vA, nA, tA, a0, a1, a2, a3) => {
       const b = vA.length / 3; vA.push(...a0, ...a1, ...a2, ...a3);
@@ -526,9 +615,36 @@
       }
     }
 
-    // Bayfront Coastline Beach & GTA V Ocean Water
+    // Bayfront Coastline Beach & GTA V Ocean Water + Coastal Pier, Yachts, Palm Trees & Distant Mountains
     pushQuad(bhV,bhN,bhT, [440,-1050,0.008], [492,-1050,0.008], [492,1050,0.008], [440,1050,0.008]);
     pushQuad(ocV,ocN,ocT, [490,-1150,0.012], [1150,-1150,0.012], [1150,1150,0.012], [490,1150,0.012]);
+
+    buildBoxArrays(prV, prN, prT, 540, 160, 0.9, 65, 7.5, 0.25);
+    for (let px = 485; px <= 595; px += 14) {
+      buildBoxArrays(prV, prN, prT, px, 153.5, 0.45, 0.35, 0.35, 0.5);
+      buildBoxArrays(prV, prN, prT, px, 166.5, 0.45, 0.35, 0.35, 0.5);
+      buildBoxArrays(lbV, lbN, lbT, px, 153.5, 2.3, 0.25, 0.25, 0.25);
+    }
+    for (const [yx, yy] of [[565, 40], [620, 260], [540, -140]]) {
+      buildBoxArrays(ytV, ytN, ytT, yx, yy, 1.0, 9.5, 2.6, 0.9);
+      buildBoxArrays(ytV, ytN, ytT, yx - 1.5, yy, 2.5, 4.8, 1.9, 0.85);
+    }
+    for (let py = -420; py <= 420; py += 28) {
+      buildBoxArrays(trV, trN, trT, 434, py, 4.2, 0.24, 0.24, 4.2);
+      for (let a = 0; a < 5; a++) {
+        const ang = (a / 5) * Math.PI * 2;
+        buildBoxArrays(plV, plN, plT, 434 + Math.cos(ang)*1.8, py + Math.sin(ang)*1.8, 8.2, 1.8, 0.55, 0.14);
+      }
+    }
+    for (let k = 0; k < 26; k++) {
+      const ang = (k / 26) * Math.PI * 2;
+      const mx = Math.cos(ang) * 780 - 150, my = Math.sin(ang) * 780;
+      if (mx > 430) continue;
+      buildConeArrays(mtV, mtN, mtT, mx, my, -0.5, 130 + (k % 3) * 35, 110 + (k % 4) * 32, 10);
+    }
+    buildBoxArrays(brV, brN, brT, -80, 0, 7.6, 4.2, 18.0, 0.6);
+    buildBoxArrays(brV, brN, brT, -80, -14, 3.8, 0.9, 0.9, 3.8);
+    buildBoxArrays(brV, brN, brT, -80, 14, 3.8, 0.9, 0.9, 3.8);
 
     cityRoadMesh = rV.length ? uploadMesh({ verts:rV, norms:rN, tris:rT, section:0 }) : null;
     cityDashesMesh = dV.length ? uploadMesh({ verts:dV, norms:dN, tris:dT, section:0 }) : null;
@@ -545,15 +661,22 @@
     cityBeachMesh = bhV.length ? uploadMesh({ verts:bhV, norms:bhN, tris:bhT, section:0 }) : null;
     cityOceanMesh = ocV.length ? uploadMesh({ verts:ocV, norms:ocN, tris:ocT, section:0 }) : null;
     cityNeonSignMesh = nsV.length ? uploadMesh({ verts:nsV, norms:nsN, tris:nsT, section:0 }) : null;
+    cityMountainMesh = mtV.length ? uploadMesh({ verts:mtV, norms:mtN, tris:mtT, section:0 }) : null;
+    cityPierMesh = prV.length ? uploadMesh({ verts:prV, norms:prN, tris:prT, section:0 }) : null;
+    cityYachtMesh = ytV.length ? uploadMesh({ verts:ytV, norms:ytN, tris:ytT, section:0 }) : null;
+    cityPalmLeafMesh = plV.length ? uploadMesh({ verts:plV, norms:plN, tris:plT, section:0 }) : null;
+    cityBridgeMesh = brV.length ? uploadMesh({ verts:brV, norms:brN, tris:brT, section:0 }) : null;
     buildingGroups = bStyleBuckets.filter(b => b.v.length>0).map(b => ({ color:b.color, mesh:uploadMesh({ verts:b.v, norms:b.n, tris:b.t, section:0 }) }));
     cpMeshes = world.checkpoints || [];
   }
 
   async function refreshVehicleMeshes(target, storeFn) {
     const data = await apiJson('/api/mesh?target=' + target);
+    const activeId = latestState && latestState.vehicle ? latestState.vehicle.id : null;
+    const custom = (target !== 'remote' && activeId && customGlbChassisByVehicle[activeId]) ? customGlbChassisByVehicle[activeId] : null;
     const compiled = {
       meta: data,
-      chassis: data.chassisSections.map(uploadMesh),
+      chassis: custom || data.chassisSections.map(uploadMesh),
       steeringWheel: uploadMesh(data.steeringWheelMesh),
       wheels: data.wheels.map(parts => parts.map(uploadMesh))
     };
@@ -686,7 +809,7 @@
   window.addEventListener('keydown', e => {
     if (keys[e.code]) return; keys[e.code] = true;
     if (e.code === 'KeyM') toggleModal('worldMapModal');
-    if (e.code === 'Escape') { toggleModal('worldMapModal', false); toggleModal('raceModesModal', false); toggleModal('missionsModal', false); }
+    if (e.code === 'Escape') { toggleModal('worldMapModal', false); toggleModal('raceModesModal', false); toggleModal('missionsModal', false); toggleModal('rankingsModal', false); }
     if (e.code === 'KeyC') postAction({ action: 'cycleCamera' });
     if (e.code === 'KeyE') postAction({ action: 'shiftUp' });
     if (e.code === 'KeyQ') postAction({ action: 'shiftDown' });
@@ -741,6 +864,33 @@
   document.getElementById('btnAbortMission').onclick = () => postAction({ action:'abortMission' });
   document.getElementById('btnClaimReward').onclick = () => postAction({ action:'dismissReward' });
   document.getElementById('btnRaceModes').onclick = () => toggleModal('raceModesModal', true);
+  document.getElementById('btnRankings').onclick = () => { renderRankingsTable(); toggleModal('rankingsModal', true); };
+  document.getElementById('btnCloseRankings').onclick = () => toggleModal('rankingsModal', false);
+  document.getElementById('rankSortSelect').onchange = () => renderRankingsTable();
+  document.getElementById('rankBrandSelect').onchange = () => renderRankingsTable();
+  document.getElementById('sortCarsSelect').onchange = () => renderShowroomList();
+  document.getElementById('brandFilterSelect').onchange = () => renderShowroomList();
+  const triggerGlbUpload = () => document.getElementById('glbFileInput').click();
+  document.getElementById('btnImportGlb').onclick = triggerGlbUpload;
+  document.getElementById('btnImportGlbTop').onclick = triggerGlbUpload;
+  document.getElementById('glbFileInput').onchange = async e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f || !window.ApexGlbImporter) return;
+    try {
+      const buf = await f.arrayBuffer();
+      const meta = playerMeshes ? playerMeshes.meta : { wheelbase: 2.70 };
+      const secs = window.ApexGlbImporter.parseGlbCar(buf, meta);
+      const uploaded = secs.map(uploadMesh);
+      const activeId = latestState && latestState.vehicle ? latestState.vehicle.id : 'lambo_huracan_sto';
+      customGlbChassisByVehicle[activeId] = uploaded;
+      if (playerMeshes) playerMeshes.chassis = uploaded;
+      if (garageCarMesh) garageCarMesh.chassis = uploaded;
+      document.getElementById('garageMsg').textContent = `Imported Blender model: ${f.name}`;
+    } catch (err) {
+      document.getElementById('garageMsg').textContent = 'GLB import error: ' + err.message;
+    }
+    e.target.value = '';
+  };
   document.getElementById('btnCloseModes').onclick = () => toggleModal('raceModesModal', false);
   document.getElementById('btnWorldMap').onclick = () => toggleModal('worldMapModal', true);
   document.getElementById('minimapPanel').onclick = () => toggleModal('worldMapModal', true);
@@ -893,15 +1043,16 @@
       const tSec = Math.max(0, Math.ceil(s.mission.timeLeft));
       document.getElementById('missionTimer').textContent = `${String(Math.floor(tSec/60)).padStart(2,'0')}:${String(tSec%60).padStart(2,'0')}`;
       let obj = s.mission.desc, pct = 0;
-      if (s.mission.type === 'delivery' || s.mission.type === 'escort') {
-        obj = `${s.mission.desc} (${s.mission.step}/${s.mission.totalSteps} checkpoints)`;
-        pct = s.mission.step / Math.max(1, s.mission.totalSteps);
-      } else if (s.mission.type === 'drift') {
+      const mType = (s.mission.type || '').toUpperCase();
+      if (mType.includes('DRIFT')) {
         obj = `${s.mission.desc} (${Math.round(s.mission.driftGained)} / ${s.mission.driftGoal} pts)`;
         pct = Math.min(1, s.mission.driftGained / Math.max(1, s.mission.driftGoal));
-      } else if (s.mission.type === 'speedtrap') {
+      } else if (mType.includes('SPEED')) {
         obj = `${s.mission.desc} (Target: ${s.mission.speedGoal} km/h)`;
         pct = Math.min(1, s.vehicle.speedKmh / Math.max(1, s.mission.speedGoal));
+      } else {
+        obj = `${s.mission.desc} (CP ${s.mission.step}/${s.mission.totalSteps})`;
+        pct = (s.mission.step - 1) / Math.max(1, s.mission.totalSteps);
       }
       document.getElementById('missionObjective').textContent = obj;
       document.getElementById('missionProgressBar').style.width = Math.round(pct * 100) + '%';
@@ -968,7 +1119,8 @@
       document.getElementById('btnBuyCar').textContent = g.owned ? 'OWNED' : 'PURCHASE CAR';
       document.getElementById('btnBuyCar').disabled = g.owned;
       document.getElementById('garageStats').innerHTML =
-        `<div>Power: <strong>${Math.round(g.stats.hp)} HP</strong></div><div>Torque: <strong>${Math.round(g.stats.torque)} Nm</strong></div>` +
+        `<div>Rank / Tier: <strong>#${g.stats.rank} (${g.stats.tier})</strong></div><div>Brand: <strong>${g.stats.manufacturer}</strong></div>` +
+        `<div>Power: <strong>${Math.round(g.stats.hp)} HP</strong></div><div>Power/Wt: <strong>${g.stats.hpPerTon} hp/t</strong></div>` +
         `<div>Top Speed: <strong>${Math.round(g.stats.topSpeed)} km/h</strong></div><div>0-100: <strong>${g.stats.zeroTo100.toFixed(2)}s</strong></div>` +
         `<div>Weight: <strong>${Math.round(g.stats.weight)} kg</strong></div><div>PI Score: <strong>${g.stats.pi}</strong></div>`;
       const c = g.compare, fmtD = (v, u) => `${v>=0?'+':''}${v.toFixed(1)} ${u}`;
@@ -978,16 +1130,61 @@
     }
   }
 
+  function getFilteredSortedCatalog(sortBy, brand) {
+    if (!worldData || !worldData.catalog) return [];
+    let list = worldData.catalog.slice();
+    if (brand && brand !== 'ALL') list = list.filter(v => v.manufacturer === brand);
+    if (sortBy === 'topSpeed') list.sort((a, b) => b.topSpeed - a.topSpeed);
+    else if (sortBy === 'hp') list.sort((a, b) => b.hp - a.hp);
+    else if (sortBy === 'zeroTo100') list.sort((a, b) => a.zeroTo100 - b.zeroTo100);
+    else if (sortBy === 'grip') list.sort((a, b) => b.grip - a.grip);
+    else list.sort((a, b) => a.rank - b.rank);
+    return list;
+  }
+
+  function renderShowroomList() {
+    const list = document.getElementById('carList');
+    if (!list || !worldData) return;
+    const sortBy = document.getElementById('sortCarsSelect') ? document.getElementById('sortCarsSelect').value : 'rank';
+    const brand = document.getElementById('brandFilterSelect') ? document.getElementById('brandFilterSelect').value : 'ALL';
+    list.innerHTML = '';
+    getFilteredSortedCatalog(sortBy, brand).forEach(v => {
+      const tierCls = v.tier === 'S+' ? 'tier-sp' : (v.tier === 'S' ? 'tier-s' : (v.tier === 'A' ? 'tier-a' : 'tier-b'));
+      const div = document.createElement('div'); div.className = 'car-card'; div.dataset.id = v.id;
+      div.innerHTML = `<div><span class="rank-badge">#${v.rank}</span><span class="tier-pill ${tierCls}">${v.tier}</span> <strong>${v.name}</strong><div class="car-sub">${v.manufacturer} · ${Math.round(v.hp)} HP · ${Math.round(v.topSpeed)} km/h · PI ${v.pi}</div></div><div>${v.owned ? 'OWNED' : '$'+v.price.toLocaleString()}</div>`;
+      div.onclick = () => postAction({ action:'garageSelect', vehicleId:v.id }); list.appendChild(div);
+    });
+  }
+
+  function renderRankingsTable() {
+    const body = document.getElementById('rankingsBody');
+    if (!body || !worldData) return;
+    const sortBy = document.getElementById('rankSortSelect').value;
+    const brand = document.getElementById('rankBrandSelect').value;
+    body.innerHTML = '';
+    getFilteredSortedCatalog(sortBy, brand).forEach(v => {
+      const tierCls = v.tier === 'S+' ? 'tier-sp' : (v.tier === 'S' ? 'tier-s' : (v.tier === 'A' ? 'tier-a' : 'tier-b'));
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td><strong>#${v.rank}</strong></td><td><span class="tier-pill ${tierCls}">${v.tier}</span></td><td><strong>${v.name}</strong></td><td>${v.manufacturer}</td><td>${Math.round(v.hp)}</td><td>${Math.round(v.topSpeed)} km/h</td><td>${v.zeroTo100.toFixed(2)}s</td><td>${v.hpPerTon}</td><td><strong>${v.pi}</strong></td><td><button class="mini-btn">${v.owned ? 'DRIVE' : 'VIEW'}</button></td>`;
+      tr.querySelector('button').onclick = async () => {
+        await postAction({ action:'garageSelect', vehicleId:v.id });
+        if (v.owned) await postAction({ action:'spawnToTrack' });
+        else await postAction({ action:'switchScreen', screen:'garage' });
+        toggleModal('rankingsModal', false);
+      };
+      body.appendChild(tr);
+    });
+  }
+
   async function loadWorld() {
     worldData = await apiJson('/api/world');
     buildCityMeshes(worldData);
-    const list = document.getElementById('carList'), cmpSel = document.getElementById('compareSelect');
-    list.innerHTML = ''; cmpSel.innerHTML = '';
+    renderShowroomList();
+    renderRankingsTable();
+    const cmpSel = document.getElementById('compareSelect');
+    cmpSel.innerHTML = '';
     worldData.catalog.forEach(v => {
-      const div = document.createElement('div'); div.className = 'car-card'; div.dataset.id = v.id;
-      div.innerHTML = `<div><strong>${v.name}</strong><div class="car-sub">${v.class} · ${Math.round(v.hp)} HP</div></div><div>${v.owned ? 'OWNED' : '$'+v.price.toLocaleString()}</div>`;
-      div.onclick = () => postAction({ action:'garageSelect', vehicleId:v.id }); list.appendChild(div);
-      const opt = document.createElement('option'); opt.value = v.id; opt.textContent = v.name; cmpSel.appendChild(opt);
+      const opt = document.createElement('option'); opt.value = v.id; opt.textContent = `#${v.rank} ${v.name}`; cmpSel.appendChild(opt);
     });
     const regList = document.getElementById('regionList'); regList.innerHTML = '';
     (worldData.regions || []).forEach(r => {
@@ -1111,11 +1308,8 @@
     const nightF = isNight ? 1.0 : (isSunset ? 0.55 : 0.0);
     const skyCol = s.screen === 'garage' ? [0.05,0.07,0.12] : (isNight ? [0.02,0.04,0.10] : (isSunset ? [0.22,0.16,0.34] : [0.16,0.44,0.84]));
     const horCol = s.screen === 'garage' ? [0.08,0.10,0.16] : (isNight ? [0.05,0.09,0.17] : (isSunset ? [0.88,0.45,0.26] : [0.62,0.78,0.94]));
-    const sunDir = isNight ? [-0.35, 0.55, -0.45] : (isSunset ? [0.85, 0.14, -0.50] : [0.55, 0.82, 0.35]);
+    const sunDir = isNight ? [-0.35, 0.55, -0.45] : (isSunset ? [0.85, 0.22, -0.50] : [0.55, 0.82, 0.35]);
     const wp = s.weatherProps || { fog: 0.00055, wetness: 0 };
-
-    gl.clearColor(horCol[0], horCol[1], horCol[2], 1.0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
     const aspect = targetW / Math.max(1, targetH);
     const camPosUE = s.screen === 'garage' ? s.garage.camPos : s.camera.pos;
@@ -1124,9 +1318,52 @@
     const camEyeGL = ueToGlPos(camPosUE);
     const camFwdUE = quatRotateVec(camRotQ, [1,0,0]);
     const camTargetGL = ueToGlPos([camPosUE[0]+camFwdUE[0]*10, camPosUE[1]+camFwdUE[1]*10, camPosUE[2]+camFwdUE[2]*10]);
-    const viewProj = mat4Mul(mat4Perspective(camFov, aspect, 0.15, 2600.0), mat4LookAt(camEyeGL, camTargetGL, [0,1,0]));
+    const viewProj = mat4Mul(mat4Perspective(camFov, aspect, 0.15, 2800.0), mat4LookAt(camEyeGL, camTargetGL, [0,1,0]));
 
     const carPosGL = ueToGlPos(s.vehicle.pos);
+    const focusGL = s.screen === 'garage' ? [0, 0, 0] : carPosGL;
+    const lLen = Math.hypot(sunDir[0], sunDir[1], sunDir[2]) || 1;
+    const lDir = [sunDir[0]/lLen, Math.max(0.25, Math.abs(sunDir[1]/lLen)), sunDir[2]/lLen];
+    const lightEye = [focusGL[0] + lDir[0]*160, focusGL[1] + lDir[1]*160, focusGL[2] + lDir[2]*160];
+    const sExtent = s.screen === 'garage' ? 9 : 115;
+    const lightViewProj = mat4Mul(mat4Ortho(-sExtent, sExtent, -sExtent, sExtent, 10.0, 380.0), mat4LookAt(lightEye, focusGL, [0,1,0]));
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFBO);
+    gl.viewport(0, 0, SHADOW_RES, SHADOW_RES);
+    gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(shadowProg);
+    gl.uniformMatrix4fv(sLightVPLoc, false, lightViewProj);
+    const drawShadowMeshes = (meshList, modelMat) => {
+      gl.uniformMatrix4fv(sModelLoc, false, modelMat);
+      for (const m of meshList) { gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.count, m.idxType, 0); }
+    };
+    const idMat = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+    if (s.screen === 'garage') {
+      const tRad = s.garage.turntableYaw * Math.PI / 180, tQuat = [0,0,Math.sin(tRad*0.5),Math.cos(tRad*0.5)];
+      if (garageCarMesh) drawShadowMeshes(garageCarMesh.chassis, buildModelMatrixUE([0,0,0.08], tQuat));
+    } else {
+      for (const grp of buildingGroups) drawShadowMeshes([grp.mesh], idMat);
+      if (cityBridgeMesh) drawShadowMeshes([cityBridgeMesh], idMat);
+      if (cityPalmLeafMesh) drawShadowMeshes([cityPalmLeafMesh], idMat);
+      if (cityTreeLeafMesh) drawShadowMeshes([cityTreeLeafMesh], idMat);
+      if (playerMeshes) drawShadowMeshes(playerMeshes.chassis, buildModelMatrixUE(s.vehicle.pos, s.vehicle.rot));
+      if (remoteMeshes) {
+        (s.opponents || []).forEach(op => drawShadowMeshes(remoteMeshes.chassis, buildModelMatrixUE(op.pos, op.rot)));
+      }
+    }
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.useProgram(prog);
+    gl.viewport(0, 0, targetW, targetH);
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.clearColor(horCol[0], horCol[1], horCol[2], 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+    gl.uniform1i(uShadowMap, 1);
+    gl.uniformMatrix4fv(uLightViewProj, false, lightViewProj);
     const carFwdUE = quatRotateVec(s.vehicle.rot, [1,0,0]);
     const carFwdGL = ueToGlPos(carFwdUE);
 
@@ -1141,10 +1378,8 @@
     gl.uniform1f(uBrakeOn, s.screen === 'drive' && s.vehicle.lighting.brake ? 1.0 : 0.0);
     gl.uniform1f(uTimeSec, performance.now() * 0.001);
     gl.uniform1f(uFogDensity, s.screen === 'garage' ? 0.002 : wp.fog);
-    gl.uniform1f(uAmbient, isNight ? 0.18 : (isSunset ? 0.25 : 0.32));
+    gl.uniform1f(uAmbient, isNight ? 0.18 : (isSunset ? 0.25 : 0.34));
     gl.uniform1f(uNightFactor, nightF);
-
-    const idMat = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
 
     // Sky Dome
     gl.depthMask(false);
@@ -1182,6 +1417,14 @@
         gl.uniform4fv(uColor, [0.32,0.22,0.14,1]); gl.bindVertexArray(cityTreeTrunkMesh.vao); gl.drawElements(gl.TRIANGLES, cityTreeTrunkMesh.count, cityTreeTrunkMesh.idxType, 0);
         gl.uniform4fv(uColor, wp.snow > 0 ? [0.75,0.84,0.88,1] : [0.15,0.38,0.18,1]); gl.bindVertexArray(cityTreeLeafMesh.vao); gl.drawElements(gl.TRIANGLES, cityTreeLeafMesh.count, cityTreeLeafMesh.idxType, 0);
       }
+      if (cityPalmLeafMesh) {
+        gl.uniform4fv(uColor, wp.snow > 0 ? [0.72,0.82,0.86,1] : [0.16,0.48,0.18,1]);
+        gl.bindVertexArray(cityPalmLeafMesh.vao); gl.drawElements(gl.TRIANGLES, cityPalmLeafMesh.count, cityPalmLeafMesh.idxType, 0);
+      }
+      if (cityMountainMesh) {
+        gl.uniform4fv(uColor, wp.snow > 0 ? [0.70,0.74,0.80,1] : [0.22,0.25,0.22,1]); gl.uniform1f(uMetallic, 0.02); gl.uniform1f(uRoughness, 0.94);
+        gl.bindVertexArray(cityMountainMesh.vao); gl.drawElements(gl.TRIANGLES, cityMountainMesh.count, cityMountainMesh.idxType, 0);
+      }
       if (cityBeachMesh) {
         gl.uniform4fv(uColor, wp.snow > 0 ? [0.76,0.78,0.80,1] : [0.76,0.66,0.48,1]); gl.uniform1f(uMetallic, 0.02); gl.uniform1f(uRoughness, 0.92);
         gl.bindVertexArray(cityBeachMesh.vao); gl.drawElements(gl.TRIANGLES, cityBeachMesh.count, cityBeachMesh.idxType, 0);
@@ -1191,6 +1434,18 @@
         gl.uniform4fv(uColor, [0.04,0.20,0.34,1]);
         gl.bindVertexArray(cityOceanMesh.vao); gl.drawElements(gl.TRIANGLES, cityOceanMesh.count, cityOceanMesh.idxType, 0);
         gl.uniform1i(uMatMode, 0);
+      }
+      if (cityPierMesh) {
+        gl.uniform4fv(uColor, [0.42,0.30,0.20,1]); gl.uniform1f(uMetallic, 0.05); gl.uniform1f(uRoughness, 0.86);
+        gl.bindVertexArray(cityPierMesh.vao); gl.drawElements(gl.TRIANGLES, cityPierMesh.count, cityPierMesh.idxType, 0);
+      }
+      if (cityYachtMesh) {
+        gl.uniform4fv(uColor, [0.95,0.96,0.98,1]); gl.uniform1f(uMetallic, 0.45); gl.uniform1f(uRoughness, 0.16);
+        gl.bindVertexArray(cityYachtMesh.vao); gl.drawElements(gl.TRIANGLES, cityYachtMesh.count, cityYachtMesh.idxType, 0);
+      }
+      if (cityBridgeMesh) {
+        gl.uniform4fv(uColor, [0.34,0.36,0.40,1]); gl.uniform1f(uMetallic, 0.25); gl.uniform1f(uRoughness, 0.65);
+        gl.bindVertexArray(cityBridgeMesh.vao); gl.drawElements(gl.TRIANGLES, cityBridgeMesh.count, cityBridgeMesh.idxType, 0);
       }
 
       if (cityRoadMesh) {
