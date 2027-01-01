@@ -69,7 +69,7 @@
     return new Float32Array([gX[0],gX[1],gX[2],0, gY[0],gY[1],gY[2],0, gZ[0],gZ[1],gZ[2],0, gP[0],gP[1],gP[2],1]);
   }
 
-  // ---- Realistic World, Architectural & Volumetric Particle Shader ----
+  // ---- Main Realistic Scene Shader (Sky FBM Clouds, Wet-Asphalt Normal Map, Headlight Spots, Glass Skyscrapers) ----
   const vsSrc = `#version 300 es
   layout(location=0) in vec3 aPosUE;
   layout(location=1) in vec3 aNormUE;
@@ -98,13 +98,18 @@
   uniform vec3 uSunDir;
   uniform vec3 uSkyColor;
   uniform vec3 uHorizonColor;
+  uniform vec3 uCarPos;
+  uniform vec3 uCarFwd;
+  uniform float uHeadlightOn;
+  uniform float uBrakeOn;
+  uniform float uTimeSec;
   uniform float uMetallic;
   uniform float uRoughness;
   uniform float uEmissive;
   uniform float uFogDensity;
   uniform float uAmbient;
   uniform float uNightFactor;
-  uniform int uMatMode; // 0=Standard PBR, 1=Architectural Building, 2=Asphalt Road, 3=Soft Particle, 4=Sky Dome
+  uniform int uMatMode; // 0=PBR, 1=Skyscraper, 2=Asphalt, 3=SoftParticle, 4=SkyDome
   out vec4 outColor;
 
   float hash21(vec2 p) {
@@ -112,29 +117,46 @@
     p += dot(p, p + 45.32);
     return fract(p.x * p.y);
   }
+  float noise2(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f*f*(3.0 - 2.0*f);
+    return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+               mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
+  float fbm(vec2 p) {
+    float v = 0.0, a = 0.5;
+    for (int i = 0; i < 4; i++) { v += a * noise2(p); p *= 2.03; a *= 0.5; }
+    return v;
+  }
 
   void main() {
     if (uMatMode == 4) {
-      // Procedural Sky Dome + Sun/Moon + Stars
       vec3 dir = normalize(vWorldPos - uCamPos);
       float h = clamp(dir.y, 0.0, 1.0);
-      vec3 sky = mix(uHorizonColor, uSkyColor, pow(h, 0.52));
+      vec3 sky = mix(uHorizonColor, uSkyColor, pow(h, 0.50));
       float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-      vec3 sunGlow = mix(vec3(1.0, 0.55, 0.25), vec3(1.0, 0.96, 0.85), clamp(uSunDir.y * 2.0, 0.0, 1.0));
-      sky += sunGlow * pow(sunDot, 16.0) * (1.0 - uNightFactor * 0.7) * 0.55;
-      sky += vec3(1.0, 0.98, 0.92) * smoothstep(0.997, 0.9992, sunDot) * (1.0 - uNightFactor * 0.4) * 1.4;
-      if (uNightFactor > 0.25 && dir.y > 0.05) {
-        float starCell = hash21(floor(dir.xz / max(0.08, dir.y) * 110.0));
-        if (starCell > 0.993) sky += vec3(0.85, 0.92, 1.0) * uNightFactor * 0.9;
+      vec3 sunCol = mix(vec3(1.0, 0.52, 0.22), vec3(1.0, 0.96, 0.88), clamp(uSunDir.y * 2.2, 0.0, 1.0));
+      sky += sunCol * pow(sunDot, 12.0) * (1.0 - uNightFactor * 0.72) * 0.58;
+      sky += vec3(1.35, 1.28, 1.12) * smoothstep(0.9972, 0.9993, sunDot) * (1.0 - uNightFactor * 0.45);
+      // Volumetric drifting FBM clouds
+      if (dir.y > 0.03) {
+        vec2 cuv = dir.xz / (dir.y + 0.14) * 1.4 + vec2(uTimeSec * 0.012, uTimeSec * 0.005);
+        float c = smoothstep(0.46, 0.78, fbm(cuv));
+        vec3 cloudLit = mix(vec3(0.94, 0.96, 1.0), sunCol * 1.1, clamp(1.0 - uSunDir.y * 1.5, 0.0, 0.85));
+        cloudLit = mix(cloudLit, vec3(0.14, 0.18, 0.28), uNightFactor * 0.82);
+        sky = mix(sky, cloudLit, c * smoothstep(0.03, 0.22, dir.y) * 0.72);
+      }
+      if (uNightFactor > 0.25 && dir.y > 0.06) {
+        float sc = hash21(floor(dir.xz / max(0.08, dir.y) * 130.0));
+        if (sc > 0.9935) sky += vec3(0.95, 0.98, 1.0) * uNightFactor * 0.95;
       }
       outColor = vec4(sky, 1.0);
       return;
     }
 
     if (uMatMode == 3) {
-      // Soft radial Gaussian billboard smoke/dust/air sprite
       float r2 = dot(vLocalPos.yz, vLocalPos.yz) * 4.2 + vLocalPos.x * vLocalPos.x * 4.2;
-      float alpha = exp(-r2 * 2.6) * uColor.a;
+      float alpha = exp(-r2 * 2.8) * uColor.a;
       if (alpha < 0.01) discard;
       outColor = vec4(uColor.rgb, alpha);
       return;
@@ -150,57 +172,131 @@
     float em = uEmissive;
 
     if (uMatMode == 1) {
-      // Architectural glass curtain-wall + mullions + interior lit windows
       float isWall = step(abs(N.y), 0.5);
       if (isWall > 0.5) {
         float coordU = abs(N.x) > 0.5 ? vWorldPos.z : vWorldPos.x;
         float floorY = vWorldPos.y;
-        float gx = fract(coordU * 0.28);
-        float gy = fract(floorY * 0.26);
-        float isWin = step(0.16, gx) * step(gx, 0.84) * step(0.18, gy) * step(gy, 0.82);
-        vec2 cellId = vec2(floor(coordU * 0.28), floor(floorY * 0.26));
+        float gx = fract(coordU * 0.30);
+        float gy = fract(floorY * 0.27);
+        float isWin = step(0.14, gx) * step(gx, 0.86) * step(0.16, gy) * step(gy, 0.84);
+        vec2 cellId = vec2(floor(coordU * 0.30), floor(floorY * 0.27));
         float rnd = hash21(cellId);
         if (isWin > 0.5) {
-          met = 0.88; rough = 0.08;
-          vec3 glassBase = mix(baseCol * 0.45, vec3(0.14, 0.24, 0.36), 0.72);
-          float litChance = step(0.45, rnd) * uNightFactor;
-          vec3 winGlow = rnd > 0.72 ? vec3(0.65, 0.88, 1.0) : vec3(1.0, 0.82, 0.48);
-          baseCol = mix(glassBase, winGlow, litChance * 0.85);
-          em = litChance * 0.95;
+          met = 0.90; rough = 0.07;
+          vec3 glassBase = mix(baseCol * 0.42, vec3(0.12, 0.22, 0.34), 0.75);
+          float litChance = step(0.42, rnd) * clamp(uNightFactor + 0.12, 0.0, 1.0);
+          vec3 winGlow = rnd > 0.72 ? vec3(0.68, 0.90, 1.05) : vec3(1.08, 0.84, 0.50);
+          baseCol = mix(glassBase, winGlow, litChance * 0.88);
+          em = litChance * 1.15;
         } else {
-          met = 0.20; rough = 0.72;
-          baseCol *= 0.82;
+          met = 0.25; rough = 0.68;
+          baseCol *= 0.78;
         }
       }
     } else if (uMatMode == 2) {
-      // Asphalt micro-grain + subtle wet puddles
-      float grain = (hash21(floor(vWorldPos.xz * 3.5)) - 0.5) * 0.035;
-      float puddle = smoothstep(0.55, 0.85, hash21(floor(vWorldPos.xz * 0.09)));
-      baseCol += vec3(grain);
-      rough = clamp(rough - puddle * (1.0 - rough) * 0.35, 0.05, 0.95);
+      // Asphalt micro-bump normal mapping + wet puddles + tire wear tracks
+      float n1 = noise2(vWorldPos.xz * 4.5);
+      float n2 = noise2(vWorldPos.xz * 14.0);
+      N = normalize(N + vec3((n1 - 0.5) * 0.10, 0.0, (n2 - 0.5) * 0.10));
+      float puddle = smoothstep(0.52, 0.82, fbm(vWorldPos.xz * 0.08));
+      baseCol += vec3((n2 - 0.5) * 0.032);
+      rough = clamp(rough - puddle * (1.0 - rough) * 0.48, 0.04, 0.92);
+      met = clamp(met + puddle * 0.22, 0.0, 0.85);
     }
 
     float diff = max(dot(N, L1), 0.0) * 0.92 + max(dot(N, L2), 0.0) * 0.28 + uAmbient;
     vec3 H = normalize(L1 + V);
-    float shininess = mix(220.0, 12.0, rough);
-    float spec = pow(max(dot(N, H), 0.0), shininess) * mix(0.24, 1.55, met);
-    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.4) * (0.26 + 0.62 * met);
+    float shininess = mix(240.0, 12.0, rough);
+    float spec = pow(max(dot(N, H), 0.0), shininess) * mix(0.24, 1.65, met);
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.4) * (0.28 + 0.64 * met);
     vec3 envReflect = mix(uHorizonColor, uSkyColor, clamp(N.y * 0.5 + 0.5, 0.0, 1.0));
-    vec3 col = baseCol * diff + vec3(1.0, 0.97, 0.92) * spec + envReflect * fresnel * (1.0 - rough * 0.65);
+    vec3 col = baseCol * diff + vec3(1.0, 0.97, 0.92) * spec + envReflect * fresnel * (1.0 - rough * 0.62);
     col += baseCol * em;
+
+    // Analytical Car Headlight Cones + Brake Tail Glow + Streetlamp Pools on Road
+    if (uHeadlightOn > 0.1 && (uMatMode == 2 || uMatMode == 0)) {
+      vec3 toFrag = vWorldPos - uCarPos;
+      float d = length(toFrag);
+      if (d > 1.2 && d < 58.0) {
+        vec3 dirF = toFrag / d;
+        float cone = smoothstep(0.76, 0.97, dot(dirF, normalize(uCarFwd)));
+        float atten = (1.0 - d / 58.0);
+        col += vec3(1.05, 0.98, 0.86) * baseCol * cone * atten * atten * 2.2 * uHeadlightOn;
+      }
+    }
+    if (uBrakeOn > 0.1 && uMatMode == 2) {
+      float dRear = length(vWorldPos - (uCarPos - uCarFwd * 2.4));
+      if (dRear < 8.0) {
+        col += vec3(0.95, 0.08, 0.06) * (1.0 - dRear / 8.0) * 0.45 * uBrakeOn;
+      }
+    }
+    if (uNightFactor > 0.2 && uMatMode == 2) {
+      // Warm pools from avenue streetlamps spaced every 56m
+      float gx = mod(abs(vWorldPos.z), 56.0) - 28.0;
+      float lamp = exp(-(gx * gx) * 0.012);
+      col += vec3(0.45, 0.34, 0.18) * lamp * uNightFactor * 0.35;
+    }
+
     float dist = length(uCamPos - vWorldPos);
     float fog = 1.0 - exp(-dist * uFogDensity);
     col = mix(col, uHorizonColor, clamp(fog, 0.0, 0.92));
     outColor = vec4(col, uColor.a);
   }`;
 
-  function compileShader(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
-  const prog = gl.createProgram();
-  gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, vsSrc));
-  gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, fsSrc));
-  gl.linkProgram(prog);
-  gl.useProgram(prog);
+  // ---- Post-Processing Shader: ACES Filmic Tone Mapping + 9-Tap Bloom + Vignette ----
+  const postVsSrc = `#version 300 es
+  layout(location=0) in vec2 aQuad;
+  out vec2 vUV;
+  void main() { vUV = aQuad * 0.5 + 0.5; gl_Position = vec4(aQuad, 0.0, 1.0); }`;
 
+  const postFsSrc = `#version 300 es
+  precision highp float;
+  in vec2 vUV;
+  uniform sampler2D uSceneTex;
+  uniform vec2 uTexelSize;
+  uniform float uBloomStrength;
+  uniform float uSpeedRatio;
+  out vec4 outColor;
+
+  vec3 aces(vec3 x) {
+    return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+  }
+
+  void main() {
+    vec3 col = texture(uSceneTex, vUV).rgb;
+    vec3 bloom = vec3(0.0);
+    float wSum = 0.0;
+    for (int x = -2; x <= 2; x++) {
+      for (int y = -2; y <= 2; y++) {
+        vec3 s = texture(uSceneTex, vUV + vec2(float(x), float(y)) * uTexelSize * 2.8).rgb;
+        float lum = dot(s, vec3(0.2126, 0.7152, 0.0722));
+        float w = smoothstep(0.82, 1.5, lum);
+        bloom += s * w;
+        wSum += 1.0;
+      }
+    }
+    col += (bloom / wSum) * uBloomStrength;
+    // ACES Filmic Tone Mapping + crisp contrast + subtle cinematic vignette
+    col = aces(col * 1.08);
+    vec2 vig = vUV * (1.0 - vUV);
+    float vFactor = pow(clamp(vig.x * vig.y * 16.0, 0.0, 1.0), 0.14 + uSpeedRatio * 0.12);
+    col *= mix(0.82, 1.0, vFactor);
+    outColor = vec4(col, 1.0);
+  }`;
+
+  function compileShader(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
+  function linkProg(vs, fs) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    return p;
+  }
+
+  const prog = linkProg(vsSrc, fsSrc);
+  const postProg = linkProg(postVsSrc, postFsSrc);
+
+  gl.useProgram(prog);
   const uViewProj = gl.getUniformLocation(prog, 'uViewProj');
   const uModel = gl.getUniformLocation(prog, 'uModel');
   const uColor = gl.getUniformLocation(prog, 'uColor');
@@ -208,6 +304,11 @@
   const uSunDir = gl.getUniformLocation(prog, 'uSunDir');
   const uSkyColor = gl.getUniformLocation(prog, 'uSkyColor');
   const uHorizonColor = gl.getUniformLocation(prog, 'uHorizonColor');
+  const uCarPos = gl.getUniformLocation(prog, 'uCarPos');
+  const uCarFwd = gl.getUniformLocation(prog, 'uCarFwd');
+  const uHeadlightOn = gl.getUniformLocation(prog, 'uHeadlightOn');
+  const uBrakeOn = gl.getUniformLocation(prog, 'uBrakeOn');
+  const uTimeSec = gl.getUniformLocation(prog, 'uTimeSec');
   const uMetallic = gl.getUniformLocation(prog, 'uMetallic');
   const uRoughness = gl.getUniformLocation(prog, 'uRoughness');
   const uEmissive = gl.getUniformLocation(prog, 'uEmissive');
@@ -215,6 +316,44 @@
   const uAmbient = gl.getUniformLocation(prog, 'uAmbient');
   const uNightFactor = gl.getUniformLocation(prog, 'uNightFactor');
   const uMatMode = gl.getUniformLocation(prog, 'uMatMode');
+
+  const pTexLoc = gl.getUniformLocation(postProg, 'uSceneTex');
+  const pTexelLoc = gl.getUniformLocation(postProg, 'uTexelSize');
+  const pBloomLoc = gl.getUniformLocation(postProg, 'uBloomStrength');
+  const pSpeedLoc = gl.getUniformLocation(postProg, 'uSpeedRatio');
+
+  // Fullscreen quad VAO for post-processing
+  const quadVao = gl.createVertexArray();
+  gl.bindVertexArray(quadVao);
+  const quadVbo = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadVbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  // Offscreen FBO (RGBA16F if available for true HDR bloom, else RGBA8)
+  const hasHalfFloat = !!gl.getExtension('EXT_color_buffer_float');
+  let fbo = null, fboTex = null, fboDepth = null, fboW = 0, fboH = 0;
+  function ensureFBO(w, h) {
+    if (fbo && fboW === w && fboH === h) return;
+    fboW = w; fboH = h;
+    if (fbo) { gl.deleteFramebuffer(fbo); gl.deleteTexture(fboTex); gl.deleteRenderbuffer(fboDepth); }
+    fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    fboTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, fboTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, hasHalfFloat ? gl.RGBA16F : gl.RGBA8, w, h, 0, gl.RGBA, hasHalfFloat ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fboTex, 0);
+
+    fboDepth = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, fboDepth);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, fboDepth);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
 
   function uploadMesh(m) {
     const vao = gl.createVertexArray();
@@ -232,7 +371,7 @@
   }
 
   function buildBoxArrays(verts, norms, tris, cx, cy, cz, hx, hy, hz) {
-    const x0 = cx-hx, x1 = cx+hx, y0 = cy-hy, y1 = cy+hy, z0 = cz-hz, z1 = cz+hz;
+    const x0=cx-hx, x1=cx+hx, y0=cy-hy, y1=cy+hy, z0=cz-hz, z1=cz+hz;
     const q = (p0,p1,p2,p3,n) => {
       const b = verts.length / 3;
       verts.push(...p0, ...p1, ...p2, ...p3);
@@ -247,27 +386,21 @@
     q([x0,y1,z0],[x1,y1,z0],[x1,y0,z0],[x0,y0,z0],[0,0,-1]);
   }
   function makeBoxMesh(cx, cy, cz, hx, hy, hz) {
-    const v = [], n = [], t = [];
-    buildBoxArrays(v, n, t, cx, cy, cz, hx, hy, hz);
-    return uploadMesh({ verts: v, norms: n, tris: t, section: 0 });
+    const v=[], n=[], t=[]; buildBoxArrays(v, n, t, cx, cy, cz, hx, hy, hz);
+    return uploadMesh({ verts:v, norms:n, tris:t, section:0 });
   }
   function makeSkySphere() {
-    const v = [], n = [], t = [], rings = 14, segs = 28, r = 1400;
-    for (let i = 0; i <= rings; i++) {
-      const phi = (i / rings) * Math.PI;
-      for (let j = 0; j <= segs; j++) {
-        const th = (j / segs) * Math.PI * 2;
-        const x = Math.sin(phi)*Math.cos(th)*r, y = Math.sin(phi)*Math.sin(th)*r, z = Math.cos(phi)*r;
+    const v=[], n=[], t=[], rings=16, segs=32, r=1500;
+    for (let i=0; i<=rings; i++) {
+      const phi = (i/rings)*Math.PI;
+      for (let j=0; j<=segs; j++) {
+        const th = (j/segs)*Math.PI*2;
+        const x=Math.sin(phi)*Math.cos(th)*r, y=Math.sin(phi)*Math.sin(th)*r, z=Math.cos(phi)*r;
         v.push(x, y, z); n.push(-x/r, -y/r, -z/r);
       }
     }
-    for (let i = 0; i < rings; i++) {
-      for (let j = 0; j < segs; j++) {
-        const a = i*(segs+1)+j, b = a+segs+1;
-        t.push(a, b, a+1, b, b+1, a+1);
-      }
-    }
-    return uploadMesh({ verts: v, norms: n, tris: t, section: 0 });
+    for (let i=0; i<rings; i++) for (let j=0; j<segs; j++) { const a=i*(segs+1)+j, b=a+segs+1; t.push(a,b,a+1, b,b+1,a+1); }
+    return uploadMesh({ verts:v, norms:n, tris:t, section:0 });
   }
 
   const skyDomeMesh = makeSkySphere();
@@ -276,41 +409,37 @@
   const shadowMesh = makeBoxMesh(0, 0, 0.025, 2.25, 0.96, 0.005);
   const turntableMesh = makeBoxMesh(0, 0, -0.04, 3.0, 3.0, 0.04);
 
-  // ---- City Environment Meshes ----
+  // ---- City Environment & Traffic Signals ----
   let worldData = null;
-  let cityRoadMesh = null, cityDashesMesh = null, cityYellowMesh = null, cityCrosswalkMesh = null;
-  let citySidewalkMesh = null, cityParkMesh = null, cityTreeTrunkMesh = null, cityTreeLeafMesh = null;
-  let cityLampPoleMesh = null, cityLampBulbMesh = null;
-  let buildingGroups = []; // Grouped by style/color
-  let cpMeshes = [];
-  let playerMeshes = null, remoteMeshes = null, garageCarMesh = null, loadedMeshVersion = -1;
-  const smokeParticles = [], dustParticles = [], airStreaks = [], rainDrops = [];
-  for (let i = 0; i < 260; i++) rainDrops.push({ x: Math.random(), y: Math.random(), l: 12 + Math.random() * 18, s: 0.7 + Math.random() * 0.7 });
+  let cityRoadMesh=null, cityDashesMesh=null, cityYellowMesh=null, cityCrosswalkMesh=null;
+  let citySidewalkMesh=null, cityParkMesh=null, cityTreeTrunkMesh=null, cityTreeLeafMesh=null;
+  let cityLampPoleMesh=null, cityLampBulbMesh=null, signalGreenMesh=null, signalRedMesh=null;
+  let buildingGroups = [], cpMeshes = [];
+  let playerMeshes=null, remoteMeshes=null, garageCarMesh=null, loadedMeshVersion=-1;
+  const smokeParticles=[], dustParticles=[], airStreaks=[], rainDrops=[];
+  for (let i=0; i<260; i++) rainDrops.push({ x:Math.random(), y:Math.random(), l:14+Math.random()*20, s:0.7+Math.random()*0.7 });
 
   function buildCityMeshes(world) {
     const streets = world.cityStreets || [];
-    const rV=[], rN=[], rT=[], dV=[], dN=[], dT=[], yV=[], yN=[], yT=[], cV=[], cN=[], cT=[];
-    const sV=[], sN=[], sT=[], pV=[], pN=[], pT=[], trV=[], trN=[], trT=[], lfV=[], lfN=[], lfT=[];
-    const lpV=[], lpN=[], lpT=[], lbV=[], lbN=[], lbT=[];
+    const rV=[],rN=[],rT=[], dV=[],dN=[],dT=[], yV=[],yN=[],yT=[], cV=[],cN=[],cT=[];
+    const sV=[],sN=[],sT=[], pV=[],pN=[],pT=[], trV=[],trN=[],trT=[], lfV=[],lfN=[],lfT=[];
+    const lpV=[],lpN=[],lpT=[], lbV=[],lbN=[],lbT=[], sgV=[],sgN=[],sgT=[], srV=[],srN=[],srT=[];
 
     const pushQuad = (vA, nA, tA, a0, a1, a2, a3) => {
-      const b = vA.length / 3;
-      vA.push(...a0, ...a1, ...a2, ...a3);
-      for (let k = 0; k < 4; k++) nA.push(0, 0, 1);
-      tA.push(b, b+1, b+2, b, b+2, b+3);
+      const b = vA.length / 3; vA.push(...a0, ...a1, ...a2, ...a3);
+      for (let k=0; k<4; k++) nA.push(0,0,1);
+      tA.push(b,b+1,b+2, b,b+2,b+3);
     };
 
     for (const s of streets) {
       const hw = s.halfWidth;
       if (s.axis === 'x') {
         pushQuad(rV,rN,rT, [s.min, s.coord-hw, 0.015], [s.max, s.coord-hw, 0.015], [s.max, s.coord+hw, 0.015], [s.min, s.coord+hw, 0.015]);
-        // Double yellow center line
         pushQuad(yV,yN,yT, [s.min, s.coord-0.25, 0.024], [s.max, s.coord-0.25, 0.024], [s.max, s.coord-0.08, 0.024], [s.min, s.coord-0.08, 0.024]);
         pushQuad(yV,yN,yT, [s.min, s.coord+0.08, 0.024], [s.max, s.coord+0.08, 0.024], [s.max, s.coord+0.25, 0.024], [s.min, s.coord+0.25, 0.024]);
-        // Lane dashes + streetlamps
         for (let x = s.min + 10; x < s.max - 10; x += 14) {
-          pushQuad(dV,dN,dT, [x, s.coord - hw*0.5, 0.024], [x+6, s.coord - hw*0.5, 0.024], [x+6, s.coord - hw*0.5 + 0.16, 0.024], [x, s.coord - hw*0.5 + 0.16, 0.024]);
-          pushQuad(dV,dN,dT, [x, s.coord + hw*0.5, 0.024], [x+6, s.coord + hw*0.5, 0.024], [x+6, s.coord + hw*0.5 + 0.16, 0.024], [x, s.coord + hw*0.5 + 0.16, 0.024]);
+          pushQuad(dV,dN,dT, [x, s.coord-hw*0.5, 0.024], [x+6, s.coord-hw*0.5, 0.024], [x+6, s.coord-hw*0.5+0.16, 0.024], [x, s.coord-hw*0.5+0.16, 0.024]);
+          pushQuad(dV,dN,dT, [x, s.coord+hw*0.5, 0.024], [x+6, s.coord+hw*0.5, 0.024], [x+6, s.coord+hw*0.5+0.16, 0.024], [x, s.coord+hw*0.5+0.16, 0.024]);
           if (Math.abs(x) % 56 < 14) {
             buildBoxArrays(lpV, lpN, lpT, x, s.coord - hw - 1.2, 3.4, 0.12, 0.12, 3.4);
             buildBoxArrays(lbV, lbN, lbT, x, s.coord - hw - 0.5, 6.7, 0.35, 0.65, 0.12);
@@ -321,66 +450,70 @@
         pushQuad(yV,yN,yT, [s.coord-0.25, s.min, 0.023], [s.coord-0.08, s.min, 0.023], [s.coord-0.08, s.max, 0.023], [s.coord-0.25, s.max, 0.023]);
         pushQuad(yV,yN,yT, [s.coord+0.08, s.min, 0.023], [s.coord+0.25, s.min, 0.023], [s.coord+0.25, s.max, 0.023], [s.coord+0.08, s.max, 0.023]);
         for (let y = s.min + 10; y < s.max - 10; y += 14) {
-          pushQuad(dV,dN,dT, [s.coord - hw*0.5, y, 0.023], [s.coord - hw*0.5 + 0.16, y, 0.023], [s.coord - hw*0.5 + 0.16, y+6, 0.023], [s.coord - hw*0.5, y+6, 0.023]);
-          pushQuad(dV,dN,dT, [s.coord + hw*0.5, y, 0.023], [s.coord + hw*0.5 + 0.16, y, 0.023], [s.coord + hw*0.5 + 0.16, y+6, 0.023], [s.coord + hw*0.5, y+6, 0.023]);
+          pushQuad(dV,dN,dT, [s.coord-hw*0.5, y, 0.023], [s.coord-hw*0.5+0.16, y, 0.023], [s.coord-hw*0.5+0.16, y+6, 0.023], [s.coord-hw*0.5, y+6, 0.023]);
+          pushQuad(dV,dN,dT, [s.coord+hw*0.5, y, 0.023], [s.coord+hw*0.5+0.16, y, 0.023], [s.coord+hw*0.5+0.16, y+6, 0.023], [s.coord+hw*0.5, y+6, 0.023]);
         }
       }
     }
 
-    // Zebra Crosswalks at intersections
+    // Intersections: Zebra Crosswalks + Traffic Signal Gantries
     const avs = [-320, -160, 0, 160, 320];
     for (const ix of avs) {
       for (const iy of avs) {
-        for (let k = -6; k <= 6; k += 2.2) {
+        for (let k=-6; k<=6; k+=2.2) {
           pushQuad(cV,cN,cT, [ix+12, iy+k-0.4, 0.026], [ix+15.5, iy+k-0.4, 0.026], [ix+15.5, iy+k+0.4, 0.026], [ix+12, iy+k+0.4, 0.026]);
           pushQuad(cV,cN,cT, [ix-15.5, iy+k-0.4, 0.026], [ix-12, iy+k-0.4, 0.026], [ix-12, iy+k+0.4, 0.026], [ix-15.5, iy+k+0.4, 0.026]);
         }
+        // Overhead traffic signal gantry at each intersection
+        buildBoxArrays(lpV, lpN, lpT, ix + 11.5, iy - 11.5, 3.1, 0.16, 0.16, 3.1);
+        buildBoxArrays(lpV, lpN, lpT, ix + 11.5, iy - 5.5, 6.0, 0.18, 6.0, 0.18);
+        buildBoxArrays(sgV, sgN, sgT, ix + 11.5, iy - 4.0, 5.7, 0.22, 0.22, 0.22);
+        buildBoxArrays(srV, srN, srT, ix + 11.5, iy - 7.5, 5.7, 0.22, 0.22, 0.22);
       }
     }
 
-    // City Blocks: Sidewalks, Parks, Trees & Multi-tier Architectural Skyscrapers
     const bStyleBuckets = [
-      { color: [0.36, 0.44, 0.54, 1], v: [], n: [], t: [] }, // Glass skyscraper
-      { color: [0.46, 0.42, 0.38, 1], v: [], n: [], t: [] }, // Stone/concrete mid-rise
-      { color: [0.28, 0.34, 0.42, 1], v: [], n: [], t: [] }  // Dark slate tower
+      { color: [0.34, 0.44, 0.56, 1], v:[], n:[], t:[] },
+      { color: [0.46, 0.42, 0.37, 1], v:[], n:[], t:[] },
+      { color: [0.26, 0.32, 0.42, 1], v:[], n:[], t:[] }
     ];
 
     for (const blk of (world.cityBlocks || [])) {
-      buildBoxArrays(sV, sN, sT, blk.cx, blk.cy, 0.07, blk.w * 0.5, blk.d * 0.5, 0.07);
+      buildBoxArrays(sV, sN, sT, blk.cx, blk.cy, 0.07, blk.w*0.5, blk.d*0.5, 0.07);
       if (blk.isPark) {
-        buildBoxArrays(pV, pN, pT, blk.cx, blk.cy, 0.12, blk.w * 0.47, blk.d * 0.47, 0.04);
-        for (let tx = -42; tx <= 42; tx += 28) {
-          for (let ty = -42; ty <= 42; ty += 28) {
-            buildBoxArrays(trV, trN, trT, blk.cx + tx, blk.cy + ty, 2.2, 0.35, 0.35, 2.2);
-            buildBoxArrays(lfV, lfN, lfT, blk.cx + tx, blk.cy + ty, 5.2, 2.6, 2.6, 2.2);
+        buildBoxArrays(pV, pN, pT, blk.cx, blk.cy, 0.12, blk.w*0.47, blk.d*0.47, 0.04);
+        for (let tx=-42; tx<=42; tx+=28) {
+          for (let ty=-42; ty<=42; ty+=28) {
+            buildBoxArrays(trV, trN, trT, blk.cx+tx, blk.cy+ty, 2.2, 0.35, 0.35, 2.2);
+            buildBoxArrays(lfV, lfN, lfT, blk.cx+tx, blk.cy+ty, 4.6, 2.8, 2.8, 1.5);
+            buildBoxArrays(lfV, lfN, lfT, blk.cx+tx, blk.cy+ty, 6.2, 1.9, 1.9, 1.3);
           }
         }
       } else {
         for (const b of blk.buildings) {
           const bk = bStyleBuckets[b.style % 3];
-          // Podium base + stepped main tower + rooftop mechanical penthouse + spire
           const podH = Math.min(10, b.h * 0.22);
-          buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, podH * 0.5, b.w * 0.52, b.d * 0.52, podH * 0.5);
-          buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, b.h * 0.5, b.w * 0.46, b.d * 0.46, b.h * 0.5);
-          buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, b.h + 2.5, b.w * 0.28, b.d * 0.28, 2.5);
-          if (b.h > 55) {
-            buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, b.h + 9.0, 0.45, 0.45, 5.5);
-          }
+          buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, podH*0.5, b.w*0.52, b.d*0.52, podH*0.5);
+          buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, b.h*0.5, b.w*0.46, b.d*0.46, b.h*0.5);
+          buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, b.h+2.5, b.w*0.28, b.d*0.28, 2.5);
+          if (b.h > 55) buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, b.h+9.0, 0.45, 0.45, 5.5);
         }
       }
     }
 
-    cityRoadMesh = rV.length ? uploadMesh({ verts: rV, norms: rN, tris: rT, section: 0 }) : null;
-    cityDashesMesh = dV.length ? uploadMesh({ verts: dV, norms: dN, tris: dT, section: 0 }) : null;
-    cityYellowMesh = yV.length ? uploadMesh({ verts: yV, norms: yN, tris: yT, section: 0 }) : null;
-    cityCrosswalkMesh = cV.length ? uploadMesh({ verts: cV, norms: cN, tris: cT, section: 0 }) : null;
-    citySidewalkMesh = sV.length ? uploadMesh({ verts: sV, norms: sN, tris: sT, section: 0 }) : null;
-    cityParkMesh = pV.length ? uploadMesh({ verts: pV, norms: pN, tris: pT, section: 0 }) : null;
-    cityTreeTrunkMesh = trV.length ? uploadMesh({ verts: trV, norms: trN, tris: trT, section: 0 }) : null;
-    cityTreeLeafMesh = lfV.length ? uploadMesh({ verts: lfV, norms: lfN, tris: lfT, section: 0 }) : null;
-    cityLampPoleMesh = lpV.length ? uploadMesh({ verts: lpV, norms: lpN, tris: lpT, section: 0 }) : null;
-    cityLampBulbMesh = lbV.length ? uploadMesh({ verts: lbV, norms: lbN, tris: lbT, section: 0 }) : null;
-    buildingGroups = bStyleBuckets.filter(b => b.v.length > 0).map(b => ({ color: b.color, mesh: uploadMesh({ verts: b.v, norms: b.n, tris: b.t, section: 0 }) }));
+    cityRoadMesh = rV.length ? uploadMesh({ verts:rV, norms:rN, tris:rT, section:0 }) : null;
+    cityDashesMesh = dV.length ? uploadMesh({ verts:dV, norms:dN, tris:dT, section:0 }) : null;
+    cityYellowMesh = yV.length ? uploadMesh({ verts:yV, norms:yN, tris:yT, section:0 }) : null;
+    cityCrosswalkMesh = cV.length ? uploadMesh({ verts:cV, norms:cN, tris:cT, section:0 }) : null;
+    citySidewalkMesh = sV.length ? uploadMesh({ verts:sV, norms:sN, tris:sT, section:0 }) : null;
+    cityParkMesh = pV.length ? uploadMesh({ verts:pV, norms:pN, tris:pT, section:0 }) : null;
+    cityTreeTrunkMesh = trV.length ? uploadMesh({ verts:trV, norms:trN, tris:trT, section:0 }) : null;
+    cityTreeLeafMesh = lfV.length ? uploadMesh({ verts:lfV, norms:lfN, tris:lfT, section:0 }) : null;
+    cityLampPoleMesh = lpV.length ? uploadMesh({ verts:lpV, norms:lpN, tris:lpT, section:0 }) : null;
+    cityLampBulbMesh = lbV.length ? uploadMesh({ verts:lbV, norms:lbN, tris:lbT, section:0 }) : null;
+    signalGreenMesh = sgV.length ? uploadMesh({ verts:sgV, norms:sgN, tris:sgT, section:0 }) : null;
+    signalRedMesh = srV.length ? uploadMesh({ verts:srV, norms:srN, tris:srT, section:0 }) : null;
+    buildingGroups = bStyleBuckets.filter(b => b.v.length>0).map(b => ({ color:b.color, mesh:uploadMesh({ verts:b.v, norms:b.n, tris:b.t, section:0 }) }));
     cpMeshes = world.checkpoints || [];
   }
 
@@ -400,7 +533,7 @@
     if (!meshSet) return;
     gl.uniform1i(uMatMode, 0);
     gl.uniformMatrix4fv(uModel, false, buildModelMatrixUE([posUE[0], posUE[1], 0.025], rotQuatUE));
-    gl.uniform4fv(uColor, [0.02, 0.025, 0.04, 0.58]);
+    gl.uniform4fv(uColor, [0.015, 0.02, 0.035, 0.62]);
     gl.uniform1f(uMetallic, 0); gl.uniform1f(uRoughness, 1); gl.uniform1f(uEmissive, 0);
     gl.bindVertexArray(shadowMesh.vao); gl.drawElements(shadowMesh.idxType, shadowMesh.count, shadowMesh.idxType, 0);
 
@@ -409,25 +542,25 @@
       let col = [0.5,0.5,0.55,1], met = 0.4, rough = 0.4, em = 0.0;
       switch (sec.section) {
         case 0: col = app.paint; met = app.metallic; rough = app.roughness; break;
-        case 1: col = [0.04, 0.08, 0.14, 0.40 + app.tint * 0.55]; met = 0.96; rough = 0.04; break;
+        case 1: col = [0.03, 0.06, 0.12, 0.42 + app.tint * 0.54]; met = 0.98; rough = 0.03; break;
         case 2: col = [0.11, 0.12, 0.14, 1]; met = 0.2; rough = 0.7; break;
         case 4: col = [0.18, 0.18, 0.22, 1]; met = 0.1; rough = 0.85; break;
-        case 5: case 6: col = [0.08, 0.09, 0.11, 1]; met = 0.55; rough = 0.28; break;
-        case 7: col = [0.82, 0.84, 0.88, 1]; met = 0.96; rough = 0.10; break;
+        case 5: case 6: col = [0.08, 0.09, 0.11, 1]; met = 0.55; rough = 0.26; break;
+        case 7: col = [0.84, 0.86, 0.90, 1]; met = 0.96; rough = 0.10; break;
         case 8:
-          col = lighting && lighting.headLow ? [1, 0.98, 0.90, 1] : [0.85, 0.90, 0.96, 1];
-          em = lighting && lighting.headHigh ? 2.4 : (lighting && lighting.headLow ? 1.5 : 0.25);
+          col = lighting && lighting.headLow ? [1.1, 1.04, 0.92, 1] : [0.88, 0.92, 0.98, 1];
+          em = lighting && lighting.headHigh ? 2.8 : (lighting && lighting.headLow ? 1.8 : 0.35);
           break;
         case 9:
-          col = [0.96, 0.06, 0.08, 1];
-          em = lighting && lighting.brake ? 2.4 : 0.55;
+          col = [1.0, 0.07, 0.08, 1];
+          em = lighting && lighting.brake ? 2.8 : 0.65;
           break;
         case 10:
-          col = [1.0, 0.58, 0.05, 1];
-          em = (lighting && (lighting.leftBlink || lighting.rightBlink)) ? 1.9 : 0.12;
+          col = [1.0, 0.60, 0.06, 1];
+          em = (lighting && (lighting.leftBlink || lighting.rightBlink)) ? 2.2 : 0.12;
           break;
         case 11:
-          col = app.neonColor; em = app.neonOn ? 1.9 : 0; break;
+          col = app.neonColor; em = app.neonOn ? 2.1 : 0; break;
       }
       gl.uniformMatrix4fv(uModel, false, carMat);
       gl.uniform4fv(uColor, col); gl.uniform1f(uMetallic, met); gl.uniform1f(uRoughness, rough); gl.uniform1f(uEmissive, em);
@@ -451,11 +584,11 @@
       const wMat = buildModelMatrixUE([posUE[0]+wpOff[0], posUE[1]+wpOff[1], posUE[2]+wpOff[2]], wRot);
       for (const part of meshSet.wheels[w]) {
         let col = [0.08,0.08,0.09,1], met = 0.12, rough = 0.85, em = 0;
-        if (part.section === 13) { col = app.rimColor; met = 0.92; rough = 0.15; }
+        if (part.section === 13) { col = app.rimColor; met = 0.94; rough = 0.14; }
         else if (part.section === 14) {
           const g = ws.brakeGlow || 0;
-          col = [app.caliper[0]+g*0.8, app.caliper[1]+g*0.25, app.caliper[2], 1];
-          em = g * 1.4; met = 0.7; rough = 0.3;
+          col = [app.caliper[0]+g*0.85, app.caliper[1]+g*0.25, app.caliper[2], 1];
+          em = g * 1.6; met = 0.72; rough = 0.28;
         }
         gl.uniformMatrix4fv(uModel, false, wMat);
         gl.uniform4fv(uColor, col); gl.uniform1f(uMetallic, met); gl.uniform1f(uRoughness, rough); gl.uniform1f(uEmissive, em);
@@ -629,7 +762,6 @@
   };
   ['tuneRide','tuneCamber','tuneFinalDrive','tuneBrakeBias','tuneDiffLock'].forEach(id => { document.getElementById(id).oninput = pushTune; });
 
-  // ---- City Mini-Map & Full Interactive City World Map ----
   const mmCanvas = document.getElementById('minimapCanvas'), mmCtx = mmCanvas.getContext('2d');
   const wmCanvas = document.getElementById('worldMapCanvas'), wmCtx = wmCanvas.getContext('2d');
 
@@ -638,35 +770,24 @@
     const toMap = p => isFull
       ? [W*0.5 + (p[0]/460)*(W*0.44), H*0.5 - (p[1]/460)*(H*0.44)]
       : [W*0.5 + ((p[0]-s.vehicle.pos[0])/220)*(W*0.45), H*0.5 - ((p[1]-s.vehicle.pos[1])/220)*(H*0.45)];
-
-    // City Blocks
     (worldData.cityBlocks || []).forEach(b => {
-      const [x0, y0] = toMap([b.cx - b.w*0.5, b.cy + b.d*0.5]);
-      const [x1, y1] = toMap([b.cx + b.w*0.5, b.cy - b.d*0.5]);
+      const [x0, y0] = toMap([b.cx - b.w*0.5, b.cy + b.d*0.5]), [x1, y1] = toMap([b.cx + b.w*0.5, b.cy - b.d*0.5]);
       ctx.fillStyle = b.isPark ? 'rgba(22, 75, 48, 0.7)' : 'rgba(24, 34, 52, 0.9)';
       ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
     });
-
-    // City Streets
-    ctx.strokeStyle = 'rgba(100, 116, 139, 0.85)';
-    ctx.lineWidth = isFull ? 6 : 10;
+    ctx.strokeStyle = 'rgba(100, 116, 139, 0.85)'; ctx.lineWidth = isFull ? 6 : 10;
     (worldData.cityStreets || []).forEach(st => {
-      const a = st.axis === 'x' ? [st.min, st.coord] : [st.coord, st.min];
-      const b = st.axis === 'x' ? [st.max, st.coord] : [st.coord, st.max];
+      const a = st.axis === 'x' ? [st.min, st.coord] : [st.coord, st.min], b = st.axis === 'x' ? [st.max, st.coord] : [st.coord, st.max];
       const [ax, ay] = toMap(a), [bx, by] = toMap(b);
       ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
     });
-
-    // Active Race Route Highlight
     const route = (worldData.raceRoutes && worldData.raceRoutes[s.raceMode]) || worldData.centerline || [];
     if (route.length > 1) {
-      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = isFull ? 3 : 4;
-      ctx.beginPath();
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = isFull ? 3 : 4; ctx.beginPath();
       route.forEach((p, idx) => { const [x,y] = toMap(p); if (idx===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); });
       if (s.raceMode === 'circuit' || s.raceMode === 'drift' || s.raceMode === 'timetrial') ctx.closePath();
       ctx.stroke();
     }
-
     if (isFull) {
       (worldData.regions || []).forEach(r => {
         const [x,y] = toMap(r.pos);
@@ -674,38 +795,18 @@
         ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(r.name, x+10, y+4);
       });
     }
-
-    // Traffic dots
-    (s.traffic || []).forEach(tc => {
-      const [tx, ty] = toMap(tc.pos);
-      ctx.fillStyle = 'rgba(226, 232, 240, 0.55)'; ctx.fillRect(tx-2, ty-2, 4, 4);
-    });
-
-    // Next CP / GPS
-    const [cx, cy] = toMap(s.hud.nextCP);
-    ctx.fillStyle = '#ffd740'; ctx.beginPath(); ctx.arc(cx, cy, 4.5, 0, Math.PI*2); ctx.fill();
-
-    // Rivals
-    (s.opponents || [s.remote]).forEach(op => {
-      const [rx, ry] = toMap(op.pos);
-      ctx.fillStyle = '#ff5252'; ctx.beginPath(); ctx.arc(rx, ry, 4, 0, Math.PI*2); ctx.fill();
-    });
-
-    // Player
-    const [px, py] = toMap(s.vehicle.pos);
-    ctx.fillStyle = '#00e5ff'; ctx.beginPath(); ctx.arc(px, py, isFull ? 6.5 : 5.5, 0, Math.PI*2); ctx.fill();
+    (s.traffic || []).forEach(tc => { const [tx, ty] = toMap(tc.pos); ctx.fillStyle = 'rgba(226, 232, 240, 0.55)'; ctx.fillRect(tx-2, ty-2, 4, 4); });
+    const [cx, cy] = toMap(s.hud.nextCP); ctx.fillStyle = '#ffd740'; ctx.beginPath(); ctx.arc(cx, cy, 4.5, 0, Math.PI*2); ctx.fill();
+    (s.opponents || [s.remote]).forEach(op => { const [rx, ry] = toMap(op.pos); ctx.fillStyle = '#ff5252'; ctx.beginPath(); ctx.arc(rx, ry, 4, 0, Math.PI*2); ctx.fill(); });
+    const [px, py] = toMap(s.vehicle.pos); ctx.fillStyle = '#00e5ff'; ctx.beginPath(); ctx.arc(px, py, isFull ? 6.5 : 5.5, 0, Math.PI*2); ctx.fill();
   }
 
   wmCanvas.addEventListener('click', e => {
     const rect = wmCanvas.getBoundingClientRect();
-    const cx = ((e.clientX - rect.left) / rect.width) * wmCanvas.width;
-    const cy = ((e.clientY - rect.top) / rect.height) * wmCanvas.height;
-    const wx = ((cx - wmCanvas.width*0.5) / (wmCanvas.width*0.44)) * 460;
-    const wy = ((wmCanvas.height*0.5 - cy) / (wmCanvas.height*0.44)) * 460;
-    postAction({ action: 'setGps', pos: [wx, wy, 0] });
+    const cx = ((e.clientX - rect.left) / rect.width) * wmCanvas.width, cy = ((e.clientY - rect.top) / rect.height) * wmCanvas.height;
+    postAction({ action:'setGps', pos:[((cx - wmCanvas.width*0.5)/(wmCanvas.width*0.44))*460, ((wmCanvas.height*0.5 - cy)/(wmCanvas.height*0.44))*460, 0] });
   });
 
-  // ---- HUD & Garage Sync ----
   const camNames = ['CHASE', 'COCKPIT', 'HOOD', 'BUMPER', 'CINEMATIC'];
   const modeLabels = { circuit: 'STREET CIRCUIT', sprint: 'CITY SPRINT', drift: 'HARBOR DRIFT', timetrial: 'TIME TRIAL', freeroam: 'OPEN CITY' };
 
@@ -754,7 +855,7 @@
       document.getElementById('pillTCS').classList.toggle('lit', s.vehicle.wheels.some(w => w.tcs));
       document.getElementById('pillDrift').classList.toggle('drift', s.vehicle.drifting);
       document.getElementById('pillDmg').textContent = Math.round(s.vehicle.integrity * 100) + '%';
-      document.getElementById('speedLinesOverlay').style.opacity = (s.effects.speedLines * 0.80).toFixed(2);
+      document.getElementById('speedLinesOverlay').style.opacity = (s.effects.speedLines * 0.75).toFixed(2);
       if (worldData) {
         drawCityMapBase(mmCtx, mmCanvas.width, mmCanvas.height, s, false);
         if (!document.getElementById('worldMapModal').classList.contains('hidden')) {
@@ -813,7 +914,6 @@
         if (!remoteMeshes) await refreshVehicleMeshes('remote', m => { remoteMeshes = m; });
       }
       if (s.vehicle && s.vehicle.wheels) {
-        // Soft tire smoke + offroad dust + subtle exhaust air plumes
         s.vehicle.wheels.forEach((w, idx) => {
           if (w.smoke > 5 && smokeParticles.length < 120) {
             smokeParticles.push({ pos:[s.vehicle.pos[0], s.vehicle.pos[1], 0.30], life:1.0, size:1.4, vx:(Math.random()-0.5)*1.8, vy:(Math.random()-0.5)*1.8, vz:0.9+Math.random()*0.9, col:[0.86,0.89,0.94,0.42] });
@@ -822,9 +922,8 @@
             dustParticles.push({ pos:[s.vehicle.pos[0], s.vehicle.pos[1], 0.25], life:1.0, size:1.8, vx:(Math.random()-0.5)*2.2, vy:(Math.random()-0.5)*2.2, vz:0.7+Math.random()*0.7, col:[0.62,0.54,0.42,0.38] });
           }
         });
-        // Aerodynamic air wake streaks above 120 km/h
         if (s.vehicle.speedKmh > 120 && airStreaks.length < 40) {
-          const side = (Math.random() > 0.5 ? 0.9 : -0.9);
+          const side = Math.random() > 0.5 ? 0.9 : -0.9;
           const off = quatRotateVec(s.vehicle.rot, [-2.1, side, 0.55 + Math.random()*0.4]);
           airStreaks.push({ pos:[s.vehicle.pos[0]+off[0], s.vehicle.pos[1]+off[1], s.vehicle.pos[2]+off[2]], rot:s.vehicle.rot, life:1.0 });
         }
@@ -844,16 +943,16 @@
     const wp = s.weatherProps || { rain: 0, snow: 0 };
     if (wp.rain > 0) {
       wCtx.strokeStyle = 'rgba(195, 225, 255, 0.34)'; wCtx.lineWidth = 1.2 * dpr;
-      for (let i = 0; i < Math.min(rainDrops.length, wp.rain); i++) {
-        const d = rainDrops[i]; d.y = (d.y + 0.036 * d.s) % 1; d.x = (d.x + 0.005) % 1;
-        const x = d.x * w, y = d.y * h;
-        wCtx.beginPath(); wCtx.moveTo(x, y); wCtx.lineTo(x + 4*dpr, y + d.l*dpr); wCtx.stroke();
+      for (let i=0; i<Math.min(rainDrops.length, wp.rain); i++) {
+        const d = rainDrops[i]; d.y = (d.y + 0.036*d.s) % 1; d.x = (d.x + 0.005) % 1;
+        const x = d.x*w, y = d.y*h;
+        wCtx.beginPath(); wCtx.moveTo(x, y); wCtx.lineTo(x+4*dpr, y+d.l*dpr); wCtx.stroke();
       }
     } else if (wp.snow > 0) {
       wCtx.fillStyle = 'rgba(242, 248, 255, 0.68)';
-      for (let i = 0; i < Math.min(rainDrops.length, wp.snow); i++) {
-        const d = rainDrops[i]; d.y = (d.y + 0.005 * d.s) % 1; d.x = (d.x + Math.sin(d.y * 10) * 0.0012) % 1;
-        wCtx.beginPath(); wCtx.arc(d.x * w, d.y * h, (1.6 + d.s)*dpr, 0, Math.PI*2); wCtx.fill();
+      for (let i=0; i<Math.min(rainDrops.length, wp.snow); i++) {
+        const d = rainDrops[i]; d.y = (d.y + 0.005*d.s) % 1; d.x = (d.x + Math.sin(d.y*10)*0.0012) % 1;
+        wCtx.beginPath(); wCtx.arc(d.x*w, d.y*h, (1.6+d.s)*dpr, 0, Math.PI*2); wCtx.fill();
       }
     }
   }
@@ -862,17 +961,14 @@
     gl.uniform1i(uMatMode, 3);
     gl.depthMask(false);
     for (let i = list.length - 1; i >= 0; i--) {
-      const pt = list[i];
-      pt.life -= 0.028 * dtScale;
-      pt.pos[0] += pt.vx * 0.016; pt.pos[1] += pt.vy * 0.016; pt.pos[2] += pt.vz * 0.016;
+      const pt = list[i]; pt.life -= 0.028 * dtScale;
+      pt.pos[0] += pt.vx*0.016; pt.pos[1] += pt.vy*0.016; pt.pos[2] += pt.vz*0.016;
       if (pt.life <= 0) { list.splice(i, 1); continue; }
-      const m = buildModelMatrixUE(pt.pos, camRotQ);
-      const sz = pt.size * (1.8 - pt.life * 0.8);
+      const m = buildModelMatrixUE(pt.pos, camRotQ), sz = pt.size * (1.8 - pt.life*0.8);
       m[0] *= sz; m[5] *= sz; m[10] *= sz;
       gl.uniformMatrix4fv(uModel, false, m);
       gl.uniform4fv(uColor, [pt.col[0], pt.col[1], pt.col[2], pt.col[3] * pt.life]);
-      gl.bindVertexArray(unitBoxMesh.vao);
-      gl.drawElements(gl.TRIANGLES, unitBoxMesh.count, unitBoxMesh.idxType, 0);
+      gl.bindVertexArray(unitBoxMesh.vao); gl.drawElements(gl.TRIANGLES, unitBoxMesh.count, unitBoxMesh.idxType, 0);
     }
     gl.depthMask(true);
   }
@@ -885,12 +981,19 @@
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const targetW = Math.floor(canvas.clientWidth * dpr), targetH = Math.floor(canvas.clientHeight * dpr);
     if (canvas.width !== targetW || canvas.height !== targetH) { canvas.width = targetW; canvas.height = targetH; }
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    if (targetW === 0 || targetH === 0) return;
+
+    ensureFBO(targetW, targetH);
 
     if (!latestState) return;
     const s = latestState;
     renderWeatherOverlay(s);
+
+    // Render 3D Scene into Offscreen HDR/Bloom FBO
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.useProgram(prog);
+    gl.viewport(0, 0, targetW, targetH);
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
     const hr = s.timeOfDay || 15.5;
     const isNight = hr >= 19.5 || hr <= 5.5;
@@ -904,7 +1007,7 @@
     gl.clearColor(horCol[0], horCol[1], horCol[2], 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-    const aspect = canvas.width / Math.max(1, canvas.height);
+    const aspect = targetW / Math.max(1, targetH);
     const camPosUE = s.screen === 'garage' ? s.garage.camPos : s.camera.pos;
     const camRotQ = s.screen === 'garage' ? s.garage.camRot : s.camera.rot;
     const camFov = s.screen === 'garage' ? s.garage.camFov : s.camera.fov;
@@ -913,18 +1016,27 @@
     const camTargetGL = ueToGlPos([camPosUE[0]+camFwdUE[0]*10, camPosUE[1]+camFwdUE[1]*10, camPosUE[2]+camFwdUE[2]*10]);
     const viewProj = mat4Mul(mat4Perspective(camFov, aspect, 0.15, 2600.0), mat4LookAt(camEyeGL, camTargetGL, [0,1,0]));
 
+    const carPosGL = ueToGlPos(s.vehicle.pos);
+    const carFwdUE = quatRotateVec(s.vehicle.rot, [1,0,0]);
+    const carFwdGL = ueToGlPos(carFwdUE);
+
     gl.uniformMatrix4fv(uViewProj, false, viewProj);
     gl.uniform3fv(uCamPos, camEyeGL);
     gl.uniform3fv(uSunDir, sunDir);
     gl.uniform3fv(uSkyColor, skyCol);
     gl.uniform3fv(uHorizonColor, horCol);
+    gl.uniform3fv(uCarPos, carPosGL);
+    gl.uniform3fv(uCarFwd, carFwdGL);
+    gl.uniform1f(uHeadlightOn, s.screen === 'drive' && s.vehicle.lighting.headLow ? (s.vehicle.lighting.headHigh ? 1.5 : 1.0) : 0.0);
+    gl.uniform1f(uBrakeOn, s.screen === 'drive' && s.vehicle.lighting.brake ? 1.0 : 0.0);
+    gl.uniform1f(uTimeSec, performance.now() * 0.001);
     gl.uniform1f(uFogDensity, s.screen === 'garage' ? 0.002 : wp.fog);
     gl.uniform1f(uAmbient, isNight ? 0.18 : (isSunset ? 0.25 : 0.32));
     gl.uniform1f(uNightFactor, nightF);
 
     const idMat = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
 
-    // Render Sky Dome first
+    // Sky Dome
     gl.depthMask(false);
     gl.uniform1i(uMatMode, 4);
     gl.uniformMatrix4fv(uModel, false, buildModelMatrixUE(camPosUE, [0,0,0,1]));
@@ -942,7 +1054,6 @@
       gl.bindVertexArray(turntableMesh.vao); gl.drawElements(gl.TRIANGLES, turntableMesh.count, turntableMesh.idxType, 0);
       drawVehicle(garageCarMesh, [0,0,0.08], tQuat, null, 0, s.appearance, { headLow:true, brake:false });
     } else {
-      // Ground & City Parks
       gl.uniform1i(uMatMode, 0);
       gl.uniformMatrix4fv(uModel, false, idMat);
       gl.uniform4fv(uColor, wp.snow > 0 ? [0.80,0.85,0.92,1] : (isNight ? [0.06,0.08,0.10,1] : [0.20,0.22,0.24,1]));
@@ -958,13 +1069,10 @@
         gl.bindVertexArray(cityParkMesh.vao); gl.drawElements(gl.TRIANGLES, cityParkMesh.count, cityParkMesh.idxType, 0);
       }
       if (cityTreeTrunkMesh) {
-        gl.uniform4fv(uColor, [0.32,0.22,0.14,1]);
-        gl.bindVertexArray(cityTreeTrunkMesh.vao); gl.drawElements(gl.TRIANGLES, cityTreeTrunkMesh.count, cityTreeTrunkMesh.idxType, 0);
-        gl.uniform4fv(uColor, wp.snow > 0 ? [0.75,0.84,0.88,1] : [0.15,0.38,0.18,1]);
-        gl.bindVertexArray(cityTreeLeafMesh.vao); gl.drawElements(gl.TRIANGLES, cityTreeLeafMesh.count, cityTreeLeafMesh.idxType, 0);
+        gl.uniform4fv(uColor, [0.32,0.22,0.14,1]); gl.bindVertexArray(cityTreeTrunkMesh.vao); gl.drawElements(gl.TRIANGLES, cityTreeTrunkMesh.count, cityTreeTrunkMesh.idxType, 0);
+        gl.uniform4fv(uColor, wp.snow > 0 ? [0.75,0.84,0.88,1] : [0.15,0.38,0.18,1]); gl.bindVertexArray(cityTreeLeafMesh.vao); gl.drawElements(gl.TRIANGLES, cityTreeLeafMesh.count, cityTreeLeafMesh.idxType, 0);
       }
 
-      // Asphalt City Streets (Shader mode 2 for micro-grain + wet sheen!)
       if (cityRoadMesh) {
         gl.uniform1i(uMatMode, 2);
         gl.uniform4fv(uColor, wp.wetness > 0.3 ? [0.11,0.13,0.16,1] : [0.17,0.18,0.20,1]);
@@ -977,22 +1085,27 @@
         if (cityCrosswalkMesh) { gl.uniform4fv(uColor, [0.95,0.96,0.98,0.9]); gl.bindVertexArray(cityCrosswalkMesh.vao); gl.drawElements(gl.TRIANGLES, cityCrosswalkMesh.count, cityCrosswalkMesh.idxType, 0); }
       }
 
-      // Streetlamps
       if (cityLampPoleMesh) {
         gl.uniform4fv(uColor, [0.22,0.25,0.30,1]); gl.uniform1f(uMetallic, 0.7); gl.uniform1f(uRoughness, 0.35); gl.uniform1f(uEmissive, 0);
         gl.bindVertexArray(cityLampPoleMesh.vao); gl.drawElements(gl.TRIANGLES, cityLampPoleMesh.count, cityLampPoleMesh.idxType, 0);
-        gl.uniform4fv(uColor, [1.0, 0.88, 0.62, 1]); gl.uniform1f(uEmissive, isNight || isSunset ? 2.2 : 0.15);
+        gl.uniform4fv(uColor, [1.0, 0.88, 0.62, 1]); gl.uniform1f(uEmissive, isNight || isSunset ? 2.5 : 0.15);
         gl.bindVertexArray(cityLampBulbMesh.vao); gl.drawElements(gl.TRIANGLES, cityLampBulbMesh.count, cityLampBulbMesh.idxType, 0);
       }
 
-      // Realistic Architectural Skyscrapers (Shader mode 1 for procedural glass/window grids!)
+      if (signalGreenMesh) {
+        const greenPhase = (Math.floor(performance.now() / 6000) % 2) === 0;
+        gl.uniform4fv(uColor, [0.1, 0.95, 0.4, 1]); gl.uniform1f(uEmissive, greenPhase ? 2.2 : 0.05);
+        gl.bindVertexArray(signalGreenMesh.vao); gl.drawElements(gl.TRIANGLES, signalGreenMesh.count, signalGreenMesh.idxType, 0);
+        gl.uniform4fv(uColor, [0.98, 0.15, 0.15, 1]); gl.uniform1f(uEmissive, greenPhase ? 0.05 : 2.2);
+        gl.bindVertexArray(signalRedMesh.vao); gl.drawElements(gl.TRIANGLES, signalRedMesh.count, signalRedMesh.idxType, 0);
+      }
+
       gl.uniform1i(uMatMode, 1);
       for (const grp of buildingGroups) {
         gl.uniform4fv(uColor, grp.color);
         gl.bindVertexArray(grp.mesh.vao); gl.drawElements(gl.TRIANGLES, grp.mesh.count, grp.mesh.idxType, 0);
       }
 
-      // Next Race Waypoint / Checkpoint Beacon
       gl.uniform1i(uMatMode, 0);
       for (const cp of cpMeshes) {
         const isNext = Math.hypot(cp.pos[0] - s.hud.nextCP[0], cp.pos[1] - s.hud.nextCP[1]) < 2.0;
@@ -1000,27 +1113,23 @@
         const cpMat = buildModelMatrixUE([cp.pos[0], cp.pos[1], isNext ? 2.2 : 1.0], [0,0,0,1]);
         cpMat[0] *= 1.6; cpMat[5] *= isNext ? 4.4 : 2.0; cpMat[10] *= 1.6;
         gl.uniformMatrix4fv(uModel, false, cpMat);
-        gl.uniform4fv(uColor, isNext ? [0.0, 0.90, 1.0, 0.65] : [1.0, 0.78, 0.1, 0.18]);
-        gl.uniform1f(uEmissive, isNext ? 1.5 : 0.3);
+        gl.uniform4fv(uColor, isNext ? [0.0, 0.92, 1.0, 0.65] : [1.0, 0.78, 0.1, 0.18]);
+        gl.uniform1f(uEmissive, isNext ? 1.8 : 0.3);
         gl.bindVertexArray(unitBoxMesh.vao); gl.drawElements(gl.TRIANGLES, unitBoxMesh.count, unitBoxMesh.idxType, 0);
       }
 
-      // Civilian City Traffic
       (s.traffic || []).forEach(tc => {
         const tApp = { paint:tc.color, metallic:0.55, roughness:0.25, rimColor:[0.75,0.77,0.80,1], neonOn:false, neonColor:[0,0,0,1], tint:0.45, caliper:[0.4,0.4,0.4] };
         drawVehicle(remoteMeshes, tc.pos, tc.rot, tc.wheels, 0, tApp, { headLow: isNight || isSunset, brake: tc.braking });
       });
 
-      // Racing Rivals
       (s.opponents || []).forEach(op => {
         const opApp = { paint:op.color, metallic:0.80, roughness:0.15, rimColor:[0.84,0.86,0.90,1], neonOn:false, neonColor:[0,0,0,1], tint:0.4, caliper:[0.9,0.2,0.2] };
         drawVehicle(remoteMeshes, op.pos, op.rot, op.wheels, 0, opApp, { headLow: isNight || isSunset, brake: false });
       });
 
-      // Player Car
       drawVehicle(playerMeshes, s.vehicle.pos, s.vehicle.rot, s.vehicle.wheels, s.vehicle.steerWheelDeg, s.appearance, s.vehicle.lighting);
 
-      // Soft Volumetric Smoke, Road Dust & Air Wake Streaks
       renderSoftParticles(smokeParticles, camRotQ, 1.0);
       renderSoftParticles(dustParticles, camRotQ, 1.2);
 
@@ -1028,15 +1137,12 @@
       for (let i = airStreaks.length - 1; i >= 0; i--) {
         const st = airStreaks[i]; st.life -= 0.08;
         if (st.life <= 0) { airStreaks.splice(i, 1); continue; }
-        const m = buildModelMatrixUE(st.pos, st.rot);
-        m[0] *= 0.08; m[5] *= 0.08; m[10] *= 2.4;
-        gl.uniformMatrix4fv(uModel, false, m);
-        gl.uniform4fv(uColor, [0.85, 0.94, 1.0, 0.28 * st.life]);
+        const m = buildModelMatrixUE(st.pos, st.rot); m[0]*=0.08; m[5]*=0.08; m[10]*=2.4;
+        gl.uniformMatrix4fv(uModel, false, m); gl.uniform4fv(uColor, [0.85, 0.94, 1.0, 0.28 * st.life]);
         gl.bindVertexArray(unitBoxMesh.vao); gl.drawElements(gl.TRIANGLES, unitBoxMesh.count, unitBoxMesh.idxType, 0);
       }
       gl.depthMask(true);
 
-      // Nitro Flames
       gl.uniform1i(uMatMode, 0);
       if (s.effects.nitroInt > 0.05 && playerMeshes && playerMeshes.meta.exhaustTips) {
         for (const tip of playerMeshes.meta.exhaustTips) {
@@ -1044,11 +1150,25 @@
           const fm = buildModelMatrixUE([s.vehicle.pos[0]+off[0], s.vehicle.pos[1]+off[1], s.vehicle.pos[2]+off[2]], s.vehicle.rot);
           fm[0] *= 0.16; fm[5] *= 0.16; fm[10] *= s.effects.nitroLen;
           gl.uniformMatrix4fv(uModel, false, fm);
-          gl.uniform4fv(uColor, [0.22, 0.78, 1.0, 0.90]); gl.uniform1f(uEmissive, 2.5);
+          gl.uniform4fv(uColor, [0.22, 0.82, 1.0, 0.90]); gl.uniform1f(uEmissive, 2.8);
           gl.bindVertexArray(unitBoxMesh.vao); gl.drawElements(gl.TRIANGLES, unitBoxMesh.count, unitBoxMesh.idxType, 0);
         }
       }
     }
+
+    // ---- Post-Processing Pass to Default Screen Framebuffer ----
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.disable(gl.DEPTH_TEST);
+    gl.useProgram(postProg);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, fboTex);
+    gl.uniform1i(pTexLoc, 0);
+    gl.uniform2f(pTexelLoc, 1.0 / targetW, 1.0 / targetH);
+    gl.uniform1f(pBloomLoc, isNight ? 0.52 : (isSunset ? 0.36 : 0.24));
+    gl.uniform1f(pSpeedLoc, Math.min(1.0, s.vehicle.speedKmh / 300.0));
+    gl.bindVertexArray(quadVao);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.useProgram(prog);
   }
 
   loadWorld().then(() => requestAnimationFrame(renderFrame));

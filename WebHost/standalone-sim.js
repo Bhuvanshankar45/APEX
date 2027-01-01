@@ -174,7 +174,67 @@
     Fog: { grip: 0.90, wetness: 0.25, fog: 0.0044, rain: 0, snow: 0 }
   };
 
-  // ---- Sculpted Multi-Station Car Mesh Generator ----
+  // ---- Smooth-Normal Curved Automotive Mesh Generator ----
+  function computeSmoothNormals(verts, tris) {
+    const n = new Float32Array(verts.length);
+    for (let i = 0; i < tris.length; i += 3) {
+      const i0 = tris[i]*3, i1 = tris[i+1]*3, i2 = tris[i+2]*3;
+      const ux = verts[i1]-verts[i0], uy = verts[i1+1]-verts[i0+1], uz = verts[i1+2]-verts[i0+2];
+      const vx = verts[i2]-verts[i0], vy = verts[i2+1]-verts[i0+1], vz = verts[i2+2]-verts[i0+2];
+      const nx = uy*vz - uz*vy, ny = uz*vx - ux*vz, nz = ux*vy - uy*vx;
+      n[i0]+=nx; n[i0+1]+=ny; n[i0+2]+=nz;
+      n[i1]+=nx; n[i1+1]+=ny; n[i1+2]+=nz;
+      n[i2]+=nx; n[i2+1]+=ny; n[i2+2]+=nz;
+    }
+    const out = [];
+    for (let i = 0; i < n.length; i += 3) {
+      const len = Math.hypot(n[i], n[i+1], n[i+2]) || 1;
+      out.push(n[i]/len, n[i+1]/len, n[i+2]/len);
+    }
+    return out;
+  }
+
+  function buildSmoothLoftedSection(section, stations) {
+    // Smooth 10-point rounded cross-section per station with averaged vertex normals
+    const verts = [], tris = [];
+    const ringOf = s => [
+      [s.x, -s.wLow, s.zBot],
+      [s.x, -s.wMid * 0.98, lerp(s.zBot, s.zMid, 0.45)],
+      [s.x, -s.wMid, s.zMid],
+      [s.x, -lerp(s.wMid, s.wTop, 0.55), lerp(s.zMid, s.zTop, 0.68)],
+      [s.x, -s.wTop * 0.55, s.zTop + 0.025],
+      [s.x,  s.wTop * 0.55, s.zTop + 0.025],
+      [s.x,  lerp(s.wMid, s.wTop, 0.55), lerp(s.zMid, s.zTop, 0.68)],
+      [s.x,  s.wMid, s.zMid],
+      [s.x,  s.wMid * 0.98, lerp(s.zBot, s.zMid, 0.45)],
+      [s.x,  s.wLow, s.zBot]
+    ];
+    const rings = stations.map(ringOf);
+    const ptsPerRing = rings[0].length;
+    for (const r of rings) for (const pt of r) verts.push(...pt);
+    for (let i = 0; i + 1 < rings.length; i++) {
+      for (let k = 0; k < ptsPerRing; k++) {
+        const kn = (k + 1) % ptsPerRing;
+        const a = i*ptsPerRing + k, b = (i+1)*ptsPerRing + k;
+        const c = (i+1)*ptsPerRing + kn, d = i*ptsPerRing + kn;
+        tris.push(a, b, c, a, c, d);
+      }
+    }
+    // Front & rear fan caps
+    const fCenterIdx = verts.length / 3;
+    const fS = stations[0];
+    verts.push(fS.x + 0.04, 0, (fS.zBot + fS.zTop) * 0.5);
+    for (let k = 0; k < ptsPerRing; k++) tris.push(fCenterIdx, (k + 1) % ptsPerRing, k);
+
+    const bCenterIdx = verts.length / 3;
+    const bS = stations[stations.length - 1];
+    const bOff = (rings.length - 1) * ptsPerRing;
+    verts.push(bS.x - 0.03, 0, (bS.zBot + bS.zTop) * 0.5);
+    for (let k = 0; k < ptsPerRing; k++) tris.push(bCenterIdx, bOff + k, bOff + ((k + 1) % ptsPerRing));
+
+    return { section, verts, norms: computeSmoothNormals(verts, tris), tris };
+  }
+
   function pushQuadSmooth(verts, norms, tris, p0, p1, p2, p3) {
     const ux = p1[0]-p0[0], uy = p1[1]-p0[1], uz = p1[2]-p0[2];
     const vx = p3[0]-p0[0], vy = p3[1]-p0[1], vz = p3[2]-p0[2];
@@ -222,23 +282,10 @@
   }
 
   function buildLoftedHull(verts, norms, tris, stations) {
-    const ringOf = s => [
-      [s.x, -s.wLow, s.zBot], [s.x, -s.wMid, s.zMid], [s.x, -s.wTop, s.zTop],
-      [s.x,  s.wTop, s.zTop], [s.x,  s.wMid, s.zMid], [s.x,  s.wLow, s.zBot]
-    ];
-    for (let i = 0; i + 1 < stations.length; i++) {
-      const r0 = ringOf(stations[i]), r1 = ringOf(stations[i+1]);
-      for (let k = 0; k < r0.length; k++) {
-        const kn = (k + 1) % r0.length;
-        pushQuadSmooth(verts, norms, tris, r0[k], r1[k], r1[kn], r0[kn]);
-      }
-    }
-    const f = ringOf(stations[0]);
-    pushQuadSmooth(verts, norms, tris, f[0], f[5], f[4], f[1]);
-    pushQuadSmooth(verts, norms, tris, f[1], f[4], f[3], f[2]);
-    const b = ringOf(stations[stations.length - 1]);
-    pushQuadSmooth(verts, norms, tris, b[1], b[4], b[5], b[0]);
-    pushQuadSmooth(verts, norms, tris, b[2], b[3], b[4], b[1]);
+    const s = buildSmoothLoftedSection(0, stations);
+    const b = verts.length / 3;
+    verts.push(...s.verts); norms.push(...s.norms);
+    for (const idx of s.tris) tris.push(b + idx);
   }
 
   function buildVehicleMeshPayload(car, prof, meshVersion) {
