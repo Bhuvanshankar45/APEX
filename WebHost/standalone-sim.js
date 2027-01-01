@@ -263,21 +263,36 @@
       const cx = (x0 + x1) * 0.5, cy = (y0 + y1) * 0.5;
       const w = x1 - x0, d = y1 - y0;
       const isPark = (bx === 2 && by === 2) || (bx === 0 && by === 2);
+      const isGasBlock = (bx === 1 && by === 1) || (bx === 3 && by === 2);
       const buildings = [];
+      const shops = [];
       if (!isPark) {
-        const offsets = [[-w * 0.24, -d * 0.24], [w * 0.24, -d * 0.24], [-w * 0.24, d * 0.24], [w * 0.24, d * 0.24]];
-        offsets.forEach((off, k) => {
-          const seed = (bx * 17 + by * 31 + k * 13) % 100;
-          const distFromCenter = Math.hypot(cx + off[0], cy + off[1]);
-          const heightScale = distFromCenter < 220 ? 1.65 : 0.95;
-          const h = (26 + (seed % 58)) * heightScale;
-          const bw = 36 + (seed % 16);
-          const bd = 36 + ((seed * 3) % 16);
-          const style = seed % 3;
-          buildings.push({ x: cx + off[0], y: cy + off[1], w: bw, d: bd, h, style, seed });
+        const slots = [
+          [-w * 0.30, -d * 0.30, 32, 32], [0, -d * 0.33, 28, 22], [w * 0.30, -d * 0.30, 32, 32],
+          [-w * 0.33, 0, 22, 28],                                  [w * 0.33, 0, 22, 28],
+          [-w * 0.30,  d * 0.30, 32, 32], [0,  d * 0.33, 28, 22], [w * 0.30,  d * 0.30, 32, 32]
+        ];
+        slots.forEach((sl, k) => {
+          if (isGasBlock && k === 0) return;
+          const seed = (bx * 19 + by * 37 + k * 11) % 100;
+          const bxPos = cx + sl[0], byPos = cy + sl[1];
+          const distFromCenter = Math.hypot(bxPos, byPos);
+          const isLowShop = (k % 2 === 1) || distFromCenter > 260;
+          const heightScale = distFromCenter < 210 ? 1.55 : (distFromCenter < 320 ? 1.0 : 0.72);
+          const h = isLowShop ? (7.5 + (seed % 9)) : (24 + (seed % 56)) * heightScale;
+          const bw = sl[2] + (seed % 8);
+          const bd = sl[3] + ((seed * 3) % 8);
+          const style = (seed + k) % 4;
+          buildings.push({ x: bxPos, y: byPos, w: bw, d: bd, h, style, seed, isShop: true });
+          const faceY = sl[1] < 0 ? byPos - bd * 0.5 - 1.2 : byPos + bd * 0.5 + 1.2;
+          shops.push({ x: bxPos, y: faceY, w: bw * 0.72, awningTint: (seed + k) % 3 });
         });
       }
-      CITY_BLOCKS.push({ cx, cy, w, d, isPark, buildings });
+      CITY_BLOCKS.push({
+        cx, cy, w, d, isPark, isGasBlock,
+        gasPos: isGasBlock ? [cx - w * 0.30, cy - d * 0.30] : null,
+        buildings, shops
+      });
     }
   }
 
@@ -289,7 +304,7 @@
     Fog: { grip: 0.90, wetness: 0.25, fog: 0.0042, rain: 0, snow: 0 }
   };
 
-  // ---- High-Poly Smooth-Normal Sculpted Automotive Mesh Generator (18-pt Organic Loft + Aero Details) ----
+  // ---- Realistic Multi-Section Car Sculptor with Open Wheel Arches & True Model Silhouettes ----
   function computeSmoothNormals(verts, tris) {
     const n = new Float32Array(verts.length);
     for (let i = 0; i < tris.length; i += 3) {
@@ -307,54 +322,6 @@
       out.push(n[i]/len, n[i+1]/len, n[i+2]/len);
     }
     return out;
-  }
-
-  function buildSmoothLoftedSection(section, stations) {
-    const verts = [], tris = [];
-    const ringOf = s => {
-      const wL = s.wLow, wM = s.wMid, wT = s.wTop, bZ = s.zBot, mZ = s.zMid, tZ = s.zTop;
-      const cH = s.crown || 0.032;
-      return [
-        [s.x, -wL * 0.94, bZ],
-        [s.x, -wM * 0.97, lerp(bZ, mZ, 0.28)],
-        [s.x, -wM * 1.01, lerp(bZ, mZ, 0.62)],
-        [s.x, -wM,        mZ],
-        [s.x, -lerp(wM, wT, 0.34), lerp(mZ, tZ, 0.42)],
-        [s.x, -lerp(wM, wT, 0.68), lerp(mZ, tZ, 0.78)],
-        [s.x, -wT * 0.78, tZ + cH * 0.45],
-        [s.x, -wT * 0.40, tZ + cH * 0.95],
-        [s.x,  0.0,       tZ + cH],
-        [s.x,  wT * 0.40, tZ + cH * 0.95],
-        [s.x,  wT * 0.78, tZ + cH * 0.45],
-        [s.x,  lerp(wM, wT, 0.68), lerp(mZ, tZ, 0.78)],
-        [s.x,  lerp(wM, wT, 0.34), lerp(mZ, tZ, 0.42)],
-        [s.x,  wM,        mZ],
-        [s.x,  wM * 1.01, lerp(bZ, mZ, 0.62)],
-        [s.x,  wM * 0.97, lerp(bZ, mZ, 0.28)],
-        [s.x,  wL * 0.94, bZ],
-        [s.x,  0.0,       bZ - 0.015]
-      ];
-    };
-    const rings = stations.map(ringOf);
-    const ptsPerRing = rings[0].length;
-    for (const r of rings) for (const pt of r) verts.push(...pt);
-    for (let i = 0; i + 1 < rings.length; i++) {
-      for (let k = 0; k < ptsPerRing; k++) {
-        const kn = (k + 1) % ptsPerRing;
-        const a = i*ptsPerRing + k, b = (i+1)*ptsPerRing + k;
-        const c = (i+1)*ptsPerRing + kn, d = i*ptsPerRing + kn;
-        tris.push(a, b, c, a, c, d);
-      }
-    }
-    const fCenterIdx = verts.length / 3, fS = stations[0];
-    verts.push(fS.x + 0.05, 0, (fS.zBot + fS.zTop) * 0.5);
-    for (let k = 0; k < ptsPerRing; k++) tris.push(fCenterIdx, (k + 1) % ptsPerRing, k);
-
-    const bCenterIdx = verts.length / 3, bS = stations[stations.length - 1], bOff = (rings.length - 1) * ptsPerRing;
-    verts.push(bS.x - 0.04, 0, (bS.zBot + bS.zTop) * 0.5);
-    for (let k = 0; k < ptsPerRing; k++) tris.push(bCenterIdx, bOff + k, bOff + ((k + 1) % ptsPerRing));
-
-    return { section, verts, norms: computeSmoothNormals(verts, tris), tris };
   }
 
   function addBox(verts, norms, tris, cx, cy, cz, hx, hy, hz) {
@@ -391,134 +358,264 @@
     }
   }
 
-  function buildLoftedHull(verts, norms, tris, stations) {
-    const s = buildSmoothLoftedSection(0, stations);
-    const b = verts.length / 3;
-    verts.push(...s.verts); norms.push(...s.norms);
-    for (const idx of s.tris) tris.push(b + idx);
+  function addExtrudedRings(sec, rings, closeEnds) {
+    const b = sec.verts.length / 3;
+    const ptsPerRing = rings[0].length;
+    const tempV = [], tempT = [];
+    for (const r of rings) for (const pt of r) tempV.push(...pt);
+    for (let i = 0; i + 1 < rings.length; i++) {
+      for (let k = 0; k < ptsPerRing; k++) {
+        const kn = (k + 1) % ptsPerRing;
+        const a = i*ptsPerRing + k, bIdx = (i+1)*ptsPerRing + k;
+        const c = (i+1)*ptsPerRing + kn, d = i*ptsPerRing + kn;
+        tempT.push(a, bIdx, c, a, c, d);
+      }
+    }
+    if (closeEnds) {
+      const fCenter = tempV.length / 3;
+      let fx = 0, fy = 0, fz = 0;
+      for (const pt of rings[0]) { fx += pt[0]; fy += pt[1]; fz += pt[2]; }
+      tempV.push(fx/ptsPerRing + 0.02, fy/ptsPerRing, fz/ptsPerRing);
+      for (let k = 0; k < ptsPerRing; k++) tempT.push(fCenter, (k + 1) % ptsPerRing, k);
+
+      const bCenter = tempV.length / 3, last = rings[rings.length - 1], bOff = (rings.length - 1) * ptsPerRing;
+      let bx = 0, by = 0, bz = 0;
+      for (const pt of last) { bx += pt[0]; by += pt[1]; bz += pt[2]; }
+      tempV.push(bx/ptsPerRing - 0.02, by/ptsPerRing, bz/ptsPerRing);
+      for (let k = 0; k < ptsPerRing; k++) tempT.push(bCenter, bOff + k, bOff + ((k + 1) % ptsPerRing));
+    }
+    const norms = computeSmoothNormals(tempV, tempT);
+    sec.verts.push(...tempV);
+    sec.norms.push(...norms);
+    for (const t of tempT) sec.tris.push(b + t);
   }
 
   function buildVehicleMeshPayload(car, prof, meshVersion) {
     const hl = car.length * 0.5, hw = car.width * 0.5, h = car.height;
-    const zBase = car.tireR * 0.44 + (prof.rideHeightMm || 0) * 0.001;
+    const rideOff = (prof.rideHeightMm || 0) * 0.001;
+    const zClear = Math.max(0.08, 0.12 + rideOff);
+    const frontX = car.wheelbase * (1 - car.frontBias);
+    const rearX = -car.wheelbase * car.frontBias;
+    const archR = car.tireR * 1.24;
+    const sillInnerY = car.trackWidth * 0.5 - 0.21;
+    const wide = prof.bodyKit === 2 ? 1.055 : 1.0;
+    const sil = car.silhouette || 'lambo_wedge';
+    const isJdmOrMuscle = sil === 'jdm_coupe' || sil === 'muscle';
+    const isPorsche = sil === 'gt_rear';
+    const isWedge = sil === 'lambo_wedge' || sil === 'pagani_twin';
+
     const sections = [];
     const mkSec = section => ({ section, verts: [], norms: [], tris: [] });
-
     const body = mkSec(0);
-    const wide = prof.bodyKit === 2 ? 1.07 : 1.0;
-    const noseDrop = car.noseSlope * 0.19;
-    const archF = car.silhouette === 'lambo_wedge' ? 1.05 : 1.02;
-    buildLoftedHull(body.verts, body.norms, body.tris, [
-      { x:  hl * 1.04, wLow: hw * 0.68 * wide, wMid: hw * 0.77 * wide, wTop: hw * 0.56, zBot: zBase + 0.03, zMid: zBase + h * (0.20 - noseDrop), zTop: zBase + h * (0.25 - noseDrop), crown: 0.02 },
-      { x:  hl * 0.90, wLow: hw * 0.86 * wide, wMid: hw * 0.95 * wide, wTop: hw * 0.75, zBot: zBase + 0.04, zMid: zBase + h * (0.34 - noseDrop * 0.4), zTop: zBase + h * 0.40 },
-      { x:  hl * 0.68, wLow: hw * 0.95 * wide * archF, wMid: hw * 1.02 * wide * archF, wTop: hw * 0.84, zBot: zBase + 0.04, zMid: zBase + h * 0.46, zTop: zBase + h * 0.52 },
-      { x:  hl * 0.44, wLow: hw * 0.93 * wide, wMid: hw * 0.99 * wide, wTop: hw * 0.83, zBot: zBase + 0.04, zMid: zBase + h * 0.47, zTop: zBase + h * 0.54 },
-      { x:  hl * 0.18, wLow: hw * 0.89,        wMid: hw * 0.92,        wTop: hw * 0.82, zBot: zBase + 0.04, zMid: zBase + h * 0.46, zTop: zBase + h * 0.54 },
-      { x: -hl * 0.16, wLow: hw * 0.91,        wMid: hw * 0.95,        wTop: hw * 0.83, zBot: zBase + 0.04, zMid: zBase + h * 0.49, zTop: zBase + h * 0.56 },
-      { x: -hl * 0.46, wLow: hw * 0.96 * wide * archF, wMid: hw * 1.03 * wide * archF, wTop: hw * 0.87, zBot: zBase + 0.05, zMid: zBase + h * 0.54, zTop: zBase + h * 0.60 },
-      { x: -hl * 0.72, wLow: hw * 0.95 * wide, wMid: hw * 1.01 * wide, wTop: hw * 0.84, zBot: zBase + 0.06, zMid: zBase + h * 0.53, zTop: zBase + h * 0.59 },
-      { x: -hl * 0.92, wLow: hw * 0.88 * wide, wMid: hw * 0.94 * wide, wTop: hw * 0.79, zBot: zBase + 0.09, zMid: zBase + h * 0.50, zTop: zBase + h * 0.55 },
-      { x: -hl * 1.03, wLow: hw * 0.78 * wide, wMid: hw * 0.85 * wide, wTop: hw * 0.72, zBot: zBase + 0.14, zMid: zBase + h * 0.45, zTop: zBase + h * 0.50, crown: 0.015 }
-    ]);
-    buildLoftedHull(body.verts, body.norms, body.tris, [
-      { x:  hl * 0.34, wLow: hw * 0.77, wMid: hw * 0.74, wTop: hw * 0.66, zBot: zBase + h * 0.52, zMid: zBase + h * 0.62 * car.cabinScale, zTop: zBase + h * 0.69 * car.cabinScale },
-      { x:  hl * 0.12, wLow: hw * 0.76, wMid: hw * 0.70, wTop: hw * 0.59, zBot: zBase + h * 0.54, zMid: zBase + h * 0.85 * car.cabinScale, zTop: zBase + h * 0.92 * car.cabinScale },
-      { x: -hl * 0.14, wLow: hw * 0.75, wMid: hw * 0.68, wTop: hw * 0.56, zBot: zBase + h * 0.55, zMid: zBase + h * 0.89 * car.cabinScale, zTop: zBase + h * 0.95 * car.cabinScale },
-      { x: -hl * 0.44, wLow: hw * 0.76, wMid: hw * 0.70, wTop: hw * 0.58, zBot: zBase + h * 0.55, zMid: zBase + h * 0.82 * car.cabinScale, zTop: zBase + h * 0.87 * car.cabinScale },
-      { x: -hl * 0.78, wLow: hw * 0.78, wMid: hw * 0.72, wTop: hw * 0.62, zBot: zBase + h * 0.54, zMid: zBase + h * 0.59 * car.cabinScale, zTop: zBase + h * 0.62 * car.cabinScale }
-    ]);
-    addBox(body.verts, body.norms, body.tris, hl * 0.24, -hw * 0.95, zBase + h * 0.58, 0.09, 0.12, 0.04);
-    addBox(body.verts, body.norms, body.tris, hl * 0.24,  hw * 0.95, zBase + h * 0.58, 0.09, 0.12, 0.04);
+
+    // Compute exact wheel-arch cutout lift at any longitudinal x
+    const wheelArchZ = x => {
+      const df = Math.abs(x - frontX);
+      if (df < archR) return car.tireR + Math.sqrt(Math.max(0, archR * archR - df * df)) * 0.94 + rideOff;
+      const dr = Math.abs(x - rearX);
+      if (dr < archR) return car.tireR + Math.sqrt(Math.max(0, archR * archR - dr * dr)) * 0.94 + rideOff;
+      return zClear;
+    };
+
+    // Sculpted longitudinal body profile (22 x-stations with open wheel arches + fender humps + waist taper)
+    const xStations = [];
+    const steps = 22;
+    for (let i = 0; i <= steps; i++) xStations.push(lerp(hl * 1.03, -hl * 1.02, i / steps));
+
+    const bodyRings = xStations.map(x => {
+      const u = (hl - x) / (2 * hl); // 0=nose, 1=tail
+      const zBotArch = wheelArchZ(x);
+      const inArch = zBotArch > zClear + 0.04;
+      const fenderBump = (Math.exp(-((x - frontX) ** 2) / 0.24) * (isPorsche ? 0.085 : 0.045)) +
+                         (Math.exp(-((x - rearX) ** 2) / 0.28) * 0.055);
+      const waistScallop = (!inArch && x < frontX - archR * 0.7 && x > rearX + archR * 0.7 && !isJdmOrMuscle) ? 0.915 : 1.0;
+      const noseTaper = u < 0.16 ? smoothstep(u / 0.16) * 0.24 + 0.76 : 1.0;
+      const tailTaper = u > 0.86 ? (1 - smoothstep((u - 0.86) / 0.14) * 0.16) : 1.0;
+      const latHalf = hw * wide * noseTaper * tailTaper * waistScallop;
+      const lowerEdgeY = inArch ? sillInnerY * 0.92 : latHalf * 0.93;
+
+      let hoodZ;
+      if (u < 0.25) {
+        const s0 = isWedge ? 0.22 : (isJdmOrMuscle ? 0.42 : 0.29);
+        hoodZ = zClear + h * lerp(s0, isJdmOrMuscle ? 0.56 : 0.49, smoothstep(u / 0.25));
+      } else if (u < 0.72) {
+        hoodZ = zClear + h * lerp(isJdmOrMuscle ? 0.56 : 0.49, 0.57, (u - 0.25) / 0.47);
+      } else {
+        hoodZ = zClear + h * lerp(0.57, isJdmOrMuscle ? 0.51 : 0.53, (u - 0.72) / 0.28);
+      }
+      const centerDip = (isPorsche || sil === 'pagani_twin') && u < 0.28 ? -0.045 : (sil === 'muscle' && u > 0.08 && u < 0.30 ? 0.05 : 0.0);
+      const shoulderZ = hoodZ + fenderBump;
+      const shoulderY = latHalf * 0.85;
+      const midY = latHalf * 0.99;
+      const midZ = lerp(zBotArch, shoulderZ, 0.58);
+
+      return [
+        [x, -lowerEdgeY, zBotArch],
+        [x, -lerp(lowerEdgeY, midY, 0.65), lerp(zBotArch, midZ, 0.45)],
+        [x, -midY, midZ],
+        [x, -lerp(midY, shoulderY, 0.55), lerp(midZ, shoulderZ, 0.75)],
+        [x, -shoulderY * 0.72, shoulderZ + 0.015],
+        [x,  0.0, hoodZ + centerDip + 0.02],
+        [x,  shoulderY * 0.72, shoulderZ + 0.015],
+        [x,  lerp(midY, shoulderY, 0.55), lerp(midZ, shoulderZ, 0.75)],
+        [x,  midY, midZ],
+        [x,  lerp(lowerEdgeY, midY, 0.65), lerp(zBotArch, midZ, 0.45)],
+        [x,  lowerEdgeY, zBotArch],
+        [x,  0.0, zClear + 0.01]
+      ];
+    });
+    addExtrudedRings(body, bodyRings, true);
+
+    // Sculpted Greenhouse / Roof / Fastback Pillars (specific to Hypercar vs Porsche 911 vs 3-Box Coupe)
+    const cabFwdX = isJdmOrMuscle ? hl * 0.22 : (sil === 'hyper_w16' || sil === 'pagani_twin' ? hl * 0.34 : hl * 0.30);
+    const cabPeakX = isJdmOrMuscle ? -hl * 0.06 : -hl * 0.02;
+    const cabRearX = isPorsche ? -hl * 0.86 : (isJdmOrMuscle ? -hl * 0.56 : -hl * 0.78);
+    const roofZ = zClear + h * car.cabinScale;
+    const buildCabRing = (x, wB, wT, zB, zT) => [
+      [x, -wB, zB], [x, -lerp(wB, wT, 0.55), lerp(zB, zT, 0.55)], [x, -wT * 0.68, zT],
+      [x, 0, zT + 0.025],
+      [x,  wT * 0.68, zT], [x,  lerp(wB, wT, 0.55), lerp(zB, zT, 0.55)], [x,  wB, zB]
+    ];
+    addExtrudedRings(body, [
+      buildCabRing(cabFwdX, hw * 0.73, hw * 0.62, zClear + h * 0.49, zClear + h * 0.57),
+      buildCabRing(lerp(cabFwdX, cabPeakX, 0.65), hw * 0.74, hw * 0.57, zClear + h * 0.52, roofZ * 0.94),
+      buildCabRing(cabPeakX, hw * 0.73, hw * 0.55, zClear + h * 0.54, roofZ),
+      buildCabRing(lerp(cabPeakX, cabRearX, 0.55), hw * 0.73, hw * 0.54, zClear + h * 0.54, isJdmOrMuscle ? roofZ * 0.95 : roofZ * 0.84),
+      buildCabRing(cabRearX, hw * 0.74, hw * 0.62, zClear + h * 0.52, zClear + h * 0.58)
+    ], true);
+
+    // Aerodynamic Wing Mirrors + Bugatti C-Loop / Hypercar Roof Scoop / JDM Trunk Deck
+    addBox(body.verts, body.norms, body.tris, cabFwdX - 0.14, -hw * 0.94, zClear + h * 0.57, 0.08, 0.11, 0.032);
+    addBox(body.verts, body.norms, body.tris, cabFwdX - 0.14,  hw * 0.94, zClear + h * 0.57, 0.08, 0.11, 0.032);
     if (car.class === 'Hypercar') {
-      addBox(body.verts, body.norms, body.tris, -hl * 0.28, 0, zBase + h * 0.94 * car.cabinScale, 0.34, 0.16, 0.055);
+      addBox(body.verts, body.norms, body.tris, -hl * 0.25, 0, roofZ + 0.03, 0.36, 0.15, 0.045);
+    }
+    if (car.id === 'koenigsegg_jesko') {
+      addBox(body.verts, body.norms, body.tris, -hl * 0.52, 0, roofZ * 0.86, 0.42, 0.018, 0.13);
     }
     sections.push(body);
 
+    // Sweeping Curved Glass Canopy (Windshield, Side Windows, Rear Engine Louvre Glass)
     const glass = mkSec(1);
-    buildLoftedHull(glass.verts, glass.norms, glass.tris, [
-      { x:  hl * 0.46, wLow: hw * 0.75, wMid: hw * 0.72, wTop: hw * 0.64, zBot: zBase + h * 0.52, zMid: zBase + h * 0.59 * car.cabinScale, zTop: zBase + h * 0.63 * car.cabinScale },
-      { x:  hl * 0.10, wLow: hw * 0.78, wMid: hw * 0.72, wTop: hw * 0.61, zBot: zBase + h * 0.54, zMid: zBase + h * 0.85 * car.cabinScale, zTop: zBase + h * 0.90 * car.cabinScale },
-      { x: -hl * 0.36, wLow: hw * 0.78, wMid: hw * 0.72, wTop: hw * 0.60, zBot: zBase + h * 0.55, zMid: zBase + h * 0.82 * car.cabinScale, zTop: zBase + h * 0.87 * car.cabinScale },
-      { x: -hl * 0.72, wLow: hw * 0.75, wMid: hw * 0.70, wTop: hw * 0.61, zBot: zBase + h * 0.54, zMid: zBase + h * 0.61 * car.cabinScale, zTop: zBase + h * 0.64 * car.cabinScale }
-    ]);
+    addExtrudedRings(glass, [
+      buildCabRing(cabFwdX + 0.06, hw * 0.72, hw * 0.61, zClear + h * 0.49, zClear + h * 0.55),
+      buildCabRing(lerp(cabFwdX, cabPeakX, 0.72), hw * 0.76, hw * 0.59, zClear + h * 0.52, roofZ * 0.92),
+      buildCabRing(lerp(cabPeakX, cabRearX, 0.45), hw * 0.76, hw * 0.58, zClear + h * 0.54, isJdmOrMuscle ? roofZ * 0.91 : roofZ * 0.82),
+      buildCabRing(cabRearX + 0.06, hw * 0.72, hw * 0.60, zClear + h * 0.52, zClear + h * 0.56)
+    ], true);
     sections.push(glass);
 
+    // Cockpit Interior & Sport Seats
     const interior = mkSec(2);
-    addBox(interior.verts, interior.norms, interior.tris, -0.15, 0, zBase + 0.16, 0.88, hw * 0.70, 0.04);
-    addBox(interior.verts, interior.norms, interior.tris, 0.52, 0, zBase + h * 0.44, 0.22, hw * 0.68, 0.14);
-    addBox(interior.verts, interior.norms, interior.tris, 0.05, 0, zBase + 0.34, 0.58, 0.12, 0.14);
+    addBox(interior.verts, interior.norms, interior.tris, -0.10, 0, zClear + 0.14, 0.85, hw * 0.66, 0.035);
+    addBox(interior.verts, interior.norms, interior.tris, 0.52, 0, zClear + h * 0.42, 0.20, hw * 0.65, 0.13);
+    addBox(interior.verts, interior.norms, interior.tris, 0.05, 0, zClear + 0.30, 0.55, 0.11, 0.13);
     sections.push(interior);
 
     const seats = mkSec(4);
-    for (const sy of [-0.36, 0.36]) {
-      addBox(seats.verts, seats.norms, seats.tris, -0.16, sy, zBase + 0.26, 0.24, 0.21, 0.06);
-      addBox(seats.verts, seats.norms, seats.tris, -0.36, sy, zBase + 0.55, 0.06, 0.20, 0.28);
+    for (const sy of [-0.34, 0.34]) {
+      addBox(seats.verts, seats.norms, seats.tris, -0.15, sy, zClear + 0.24, 0.23, 0.20, 0.055);
+      addBox(seats.verts, seats.norms, seats.tris, -0.35, sy, zClear + 0.52, 0.055, 0.19, 0.26);
     }
     sections.push(seats);
 
+    // Carbon Wheelhouse Arches, Front Splitter, Grille, Side Aero Skirts & Multi-Fin Rear Diffuser
     const kit = mkSec(5);
-    addBox(kit.verts, kit.norms, kit.tris, hl * 1.03, 0, zBase + h * 0.16, 0.04, hw * 0.56, 0.08);
-    addBox(kit.verts, kit.norms, kit.tris, 0.02, -hw * 0.94, zBase + h * 0.36, 0.55, 0.025, h * 0.14);
-    addBox(kit.verts, kit.norms, kit.tris, 0.02,  hw * 0.94, zBase + h * 0.36, 0.55, 0.025, h * 0.14);
-    for (let dy = -0.56; dy <= 0.57; dy += 0.28) {
-      addBox(kit.verts, kit.norms, kit.tris, -hl - 0.04, dy * hw, zBase + 0.11, 0.13, 0.018, 0.09);
+    for (const ax of [frontX, rearX]) {
+      for (const side of [-1, 1]) {
+        addCyl(kit.verts, kit.norms, kit.tris, ax, side * (sillInnerY + 0.03), car.tireR + rideOff, car.tireR * 1.15, 0.24, 18, 1);
+      }
     }
-    if (prof.bodyKit > 0) {
-      const reach = prof.bodyKit === 3 ? 0.17 : 0.11;
-      addBox(kit.verts, kit.norms, kit.tris, hl + reach * 0.5, 0, zBase + 0.04, reach, hw * 0.97, 0.025);
-      addBox(kit.verts, kit.norms, kit.tris, 0, -hw * 0.99 * wide, zBase + 0.05, car.wheelbase * 0.38, 0.07, 0.025);
-      addBox(kit.verts, kit.norms, kit.tris, 0,  hw * 0.99 * wide, zBase + 0.05, car.wheelbase * 0.38, 0.07, 0.025);
+    // Front Intercooler Grille + Carbon Splitter + Corner Canards
+    addBox(kit.verts, kit.norms, kit.tris, hl * 1.03, 0, zClear + 0.08, 0.04, hw * 0.54, 0.065);
+    addBox(kit.verts, kit.norms, kit.tris, hl * 1.01, 0, zClear + 0.01, 0.16, hw * 0.94 * wide, 0.02);
+    // Side Skirts + Engine Side Intakes
+    addBox(kit.verts, kit.norms, kit.tris, (frontX + rearX) * 0.5, -hw * 0.94 * wide, zClear + 0.02, car.wheelbase * 0.30, 0.08, 0.022);
+    addBox(kit.verts, kit.norms, kit.tris, (frontX + rearX) * 0.5,  hw * 0.94 * wide, zClear + 0.02, car.wheelbase * 0.30, 0.08, 0.022);
+    // Rear Carbon Diffuser + Vertical Strakes
+    addBox(kit.verts, kit.norms, kit.tris, -hl * 1.01, 0, zClear + 0.05, 0.12, hw * 0.78, 0.04);
+    for (let dy = -0.58; dy <= 0.59; dy += 0.29) {
+      addBox(kit.verts, kit.norms, kit.tris, -hl * 1.03, dy * hw, zClear + 0.09, 0.11, 0.016, 0.085);
     }
-    addBox(kit.verts, kit.norms, kit.tris, -hl - 0.04, 0, zBase + 0.08, 0.12, hw * 0.80, 0.04);
+    if (car.id === 'bugatti_chiron_ss') {
+      addBox(kit.verts, kit.norms, kit.tris, hl * 1.02, 0, zClear + 0.17, 0.05, 0.22, 0.12);
+    }
     sections.push(kit);
 
-    if (prof.spoiler > 0) {
+    // Model-Specific Spoiler / Active Rear Wing
+    if (prof.spoiler > 0 || isPorsche || sil === 'hyper_w16' || car.id === 'lambo_huracan_sto') {
       const wing = mkSec(6);
-      if (prof.spoiler === 1) {
-        addBox(wing.verts, wing.norms, wing.tris, -hl * 0.95, 0, zBase + h * 0.55, 0.09, hw * 0.80, 0.03);
+      if (prof.spoiler === 1 && !isPorsche && car.id !== 'koenigsegg_jesko') {
+        addBox(wing.verts, wing.norms, wing.tris, -hl * 0.95, 0, zClear + h * 0.55, 0.10, hw * 0.78, 0.024);
       } else {
-        const wz = zBase + h * (prof.spoiler === 3 ? 0.92 : 0.82);
-        addBox(wing.verts, wing.norms, wing.tris, -hl * 0.96, 0, wz, 0.17, hw * 0.95, 0.022);
-        addBox(wing.verts, wing.norms, wing.tris, -hl * 0.96, -hw * 0.95, wz, 0.19, 0.015, 0.11);
-        addBox(wing.verts, wing.norms, wing.tris, -hl * 0.96,  hw * 0.95, wz, 0.19, 0.015, 0.11);
-        addBox(wing.verts, wing.norms, wing.tris, -hl * 0.90, -0.34, (wz + zBase + h * 0.50) * 0.5, 0.06, 0.018, 0.18);
-        addBox(wing.verts, wing.norms, wing.tris, -hl * 0.90,  0.34, (wz + zBase + h * 0.50) * 0.5, 0.06, 0.018, 0.18);
+        const wz = zClear + h * (isPorsche || car.id === 'koenigsegg_jesko' || prof.spoiler === 3 ? 0.93 : 0.82);
+        addBox(wing.verts, wing.norms, wing.tris, -hl * 0.96, 0, wz, 0.18, hw * 0.94, 0.022);
+        addBox(wing.verts, wing.norms, wing.tris, -hl * 0.96, -hw * 0.94, wz, 0.21, 0.014, 0.12);
+        addBox(wing.verts, wing.norms, wing.tris, -hl * 0.96,  hw * 0.94, wz, 0.21, 0.014, 0.12);
+        addBox(wing.verts, wing.norms, wing.tris, -hl * 0.90, -0.34, (wz + zClear + h * 0.52) * 0.5, 0.06, 0.016, 0.19);
+        addBox(wing.verts, wing.norms, wing.tris, -hl * 0.90,  0.34, (wz + zClear + h * 0.52) * 0.5, 0.06, 0.016, 0.19);
       }
       sections.push(wing);
     }
 
+    // Model-Specific Exhaust Signature (Pagani 4-pipe cluster / Lambo center hex / Quad corner pipes)
     const exhaust = mkSec(7);
     const tips = [];
-    const addTip = y => {
-      addCyl(exhaust.verts, exhaust.norms, exhaust.tris, -hl - 0.02, y, zBase + 0.14, 0.048, 0.12, 12, 0);
-      tips.push([-hl - 0.08, y, zBase + 0.14]);
+    const addTip = (y, zOff) => {
+      addCyl(exhaust.verts, exhaust.norms, exhaust.tris, -hl - 0.02, y, zClear + zOff, 0.048, 0.13, 14, 0);
+      tips.push([-hl - 0.09, y, zClear + zOff]);
     };
-    if (prof.exhaust === 0) addTip(-0.52);
-    else if (prof.exhaust === 1) { addTip(-0.56); addTip(0.56); }
-    else if (prof.exhaust === 2) { addTip(-0.62); addTip(-0.50); addTip(0.50); addTip(0.62); }
-    else { addTip(-0.08); addTip(0.08); }
+    if (car.id === 'pagani_huayra_r') {
+      addTip(-0.07, 0.34); addTip(0.07, 0.34); addTip(-0.07, 0.23); addTip(0.07, 0.23);
+    } else if (sil === 'lambo_wedge' || prof.exhaust === 3) {
+      addTip(-0.11, 0.30); addTip(0.11, 0.30);
+    } else if (prof.exhaust === 1) {
+      addTip(-0.56, 0.12); addTip(0.56, 0.12);
+    } else {
+      addTip(-0.62, 0.12); addTip(-0.49, 0.12); addTip(0.49, 0.12); addTip(0.62, 0.12);
+    }
+    if (car.id === 'bugatti_chiron_ss') {
+      addBox(exhaust.verts, exhaust.norms, exhaust.tris, -0.05, -hw * 0.89, zClear + h * 0.55, 0.56, 0.02, 0.14);
+      addBox(exhaust.verts, exhaust.norms, exhaust.tris, -0.05,  hw * 0.89, zClear + h * 0.55, 0.56, 0.02, 0.14);
+    }
     sections.push(exhaust);
 
+    // Signature Headlights (Lambo Y-DRL, Bugatti 4-LED pods, JDM Projector Bars)
     const head = mkSec(8);
-    addBox(head.verts, head.norms, head.tris, hl * 0.99, -hw * 0.62, zBase + h * 0.27, 0.05, 0.20, 0.032);
-    addBox(head.verts, head.norms, head.tris, hl * 0.99,  hw * 0.62, zBase + h * 0.27, 0.05, 0.20, 0.032);
+    if (sil === 'lambo_wedge') {
+      addBox(head.verts, head.norms, head.tris, hl * 0.94, -hw * 0.62, zClear + h * 0.28, 0.11, 0.14, 0.022);
+      addBox(head.verts, head.norms, head.tris, hl * 0.94,  hw * 0.62, zClear + h * 0.28, 0.11, 0.14, 0.022);
+    } else {
+      addBox(head.verts, head.norms, head.tris, hl * 0.96, -hw * 0.64, zClear + h * 0.30, 0.06, 0.19, 0.028);
+      addBox(head.verts, head.norms, head.tris, hl * 0.96,  hw * 0.64, zClear + h * 0.30, 0.06, 0.19, 0.028);
+    }
     sections.push(head);
 
+    // Signature Taillights (GT-R Quad Circles, Bugatti Lightbar, Lambo Y-blades)
     const tail = mkSec(9);
-    addBox(tail.verts, tail.norms, tail.tris, -hl * 1.00, 0, zBase + h * 0.44, 0.03, hw * 0.72, 0.030);
+    if (car.id === 'nissan_gtr_nismo') {
+      for (const ty of [-hw * 0.72, -hw * 0.52, hw * 0.52, hw * 0.72]) {
+        addCyl(tail.verts, tail.norms, tail.tris, -hl * 1.00, ty, zClear + h * 0.44, 0.068, 0.04, 16, 0);
+      }
+    } else if (car.id === 'bugatti_chiron_ss' || car.id === 'porsche_911_gt3rs') {
+      addBox(tail.verts, tail.norms, tail.tris, -hl * 1.00, 0, zClear + h * 0.42, 0.03, hw * 0.76, 0.024);
+    } else {
+      addBox(tail.verts, tail.norms, tail.tris, -hl * 1.00, -hw * 0.62, zClear + h * 0.42, 0.035, 0.24, 0.028);
+      addBox(tail.verts, tail.norms, tail.tris, -hl * 1.00,  hw * 0.62, zClear + h * 0.42, 0.035, 0.24, 0.028);
+    }
     sections.push(tail);
 
     const ind = mkSec(10);
-    addBox(ind.verts, ind.norms, ind.tris, hl * 0.98, -hw * 0.80, zBase + h * 0.24, 0.03, 0.07, 0.022);
-    addBox(ind.verts, ind.norms, ind.tris, hl * 0.98,  hw * 0.80, zBase + h * 0.24, 0.03, 0.07, 0.022);
-    addBox(ind.verts, ind.norms, ind.tris, -hl * 1.00, -hw * 0.78, zBase + h * 0.40, 0.03, 0.07, 0.022);
-    addBox(ind.verts, ind.norms, ind.tris, -hl * 1.00,  hw * 0.78, zBase + h * 0.40, 0.03, 0.07, 0.022);
+    addBox(ind.verts, ind.norms, ind.tris, hl * 0.96, -hw * 0.80, zClear + h * 0.28, 0.03, 0.07, 0.020);
+    addBox(ind.verts, ind.norms, ind.tris, hl * 0.96,  hw * 0.80, zClear + h * 0.28, 0.03, 0.07, 0.020);
+    addBox(ind.verts, ind.norms, ind.tris, -hl * 1.00, -hw * 0.78, zClear + h * 0.39, 0.03, 0.07, 0.020);
+    addBox(ind.verts, ind.norms, ind.tris, -hl * 1.00,  hw * 0.78, zClear + h * 0.39, 0.03, 0.07, 0.020);
     sections.push(ind);
 
     if (prof.neon) {
       const neon = mkSec(11);
-      addBox(neon.verts, neon.norms, neon.tris, 0, -hw * 0.84, zBase + 0.02, car.wheelbase * 0.42, 0.025, 0.015);
-      addBox(neon.verts, neon.norms, neon.tris, 0,  hw * 0.84, zBase + 0.02, car.wheelbase * 0.42, 0.025, 0.015);
+      addBox(neon.verts, neon.norms, neon.tris, 0, -hw * 0.84, zClear + 0.01, car.wheelbase * 0.42, 0.025, 0.015);
+      addBox(neon.verts, neon.norms, neon.tris, 0,  hw * 0.84, zClear + 0.01, car.wheelbase * 0.42, 0.025, 0.015);
       sections.push(neon);
     }
 

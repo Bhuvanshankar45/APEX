@@ -224,21 +224,37 @@
       if (isWall > 0.5) {
         float coordU = abs(N.x) > 0.5 ? vWorldPos.z : vWorldPos.x;
         float floorY = vWorldPos.y;
-        float gx = fract(coordU * 0.30);
-        float gy = fract(floorY * 0.27);
-        float isWin = step(0.14, gx) * step(gx, 0.86) * step(0.16, gy) * step(gy, 0.84);
-        vec2 cellId = vec2(floor(coordU * 0.30), floor(floorY * 0.27));
-        float rnd = hash21(cellId);
-        if (isWin > 0.5) {
-          met = 0.90; rough = 0.07;
-          vec3 glassBase = mix(baseCol * 0.42, vec3(0.12, 0.22, 0.34), 0.75);
-          float litChance = step(0.42, rnd) * clamp(uNightFactor + 0.12, 0.0, 1.0);
-          vec3 winGlow = rnd > 0.72 ? vec3(0.68, 0.90, 1.05) : vec3(1.08, 0.84, 0.50);
-          baseCol = mix(glassBase, winGlow, litChance * 0.88);
-          em = litChance * 1.15;
+        if (floorY < 5.6) {
+          // Ground-floor Shops, Cafes, Showrooms & Retail Arcades
+          float sx = fract(coordU * 0.22);
+          float isShopGlass = step(0.12, sx) * step(sx, 0.88) * step(0.45, floorY) * step(floorY, 4.4);
+          if (isShopGlass > 0.5) {
+            met = 0.85; rough = 0.08;
+            float shRnd = hash21(vec2(floor(coordU * 0.22), floor(vWorldPos.x * 0.1 + vWorldPos.z * 0.1)));
+            vec3 shopInterior = shRnd > 0.65 ? vec3(0.75, 0.94, 1.05) : (shRnd > 0.30 ? vec3(1.12, 0.86, 0.52) : vec3(1.04, 0.68, 0.78));
+            baseCol = mix(vec3(0.18, 0.26, 0.32), shopInterior, 0.55 + uNightFactor * 0.45);
+            em = 0.55 + uNightFactor * 0.95;
+          } else {
+            met = 0.18; rough = 0.62;
+            baseCol = baseCol * 0.55;
+          }
         } else {
-          met = 0.25; rough = 0.68;
-          baseCol *= 0.78;
+          float gx = fract(coordU * 0.32);
+          float gy = fract(floorY * 0.28);
+          float isWin = step(0.13, gx) * step(gx, 0.87) * step(0.18, gy) * step(gy, 0.84);
+          vec2 cellId = vec2(floor(coordU * 0.32), floor(floorY * 0.28));
+          float rnd = hash21(cellId);
+          if (isWin > 0.5) {
+            met = 0.92; rough = 0.06;
+            vec3 glassBase = mix(baseCol * 0.38, vec3(0.10, 0.22, 0.35), 0.78);
+            float litChance = step(0.38, rnd) * clamp(uNightFactor + 0.16, 0.0, 1.0);
+            vec3 winGlow = rnd > 0.72 ? vec3(0.72, 0.92, 1.08) : vec3(1.10, 0.86, 0.52);
+            baseCol = mix(glassBase, winGlow, litChance * 0.90);
+            em = litChance * 1.25;
+          } else {
+            met = 0.28; rough = 0.64;
+            baseCol *= 0.82;
+          }
         }
       }
     } else if (uMatMode == 2) {
@@ -509,6 +525,7 @@
   let cityLampPoleMesh=null, cityLampBulbMesh=null, signalGreenMesh=null, signalRedMesh=null;
   let cityBeachMesh=null, cityOceanMesh=null, cityNeonSignMesh=null;
   let cityMountainMesh=null, cityPierMesh=null, cityYachtMesh=null, cityPalmLeafMesh=null, cityBridgeMesh=null;
+  let cityAwningRedMesh=null, cityAwningTealMesh=null, cityAwningAmberMesh=null, cityPropsMesh=null, cityShopSignMesh=null;
   let buildingGroups = [], cpMeshes = [];
   let playerMeshes=null, remoteMeshes=null, garageCarMesh=null, loadedMeshVersion=-1;
   const customGlbChassisByVehicle = {};
@@ -522,6 +539,7 @@
     const lpV=[],lpN=[],lpT=[], lbV=[],lbN=[],lbT=[], sgV=[],sgN=[],sgT=[], srV=[],srN=[],srT=[];
     const bhV=[],bhN=[],bhT=[], ocV=[],ocN=[],ocT=[], nsV=[],nsN=[],nsT=[];
     const mtV=[],mtN=[],mtT=[], prV=[],prN=[],prT=[], ytV=[],ytN=[],ytT=[], plV=[],plN=[],plT=[], brV=[],brN=[],brT=[];
+    const awRV=[],awRN=[],awRT=[], awTV=[],awTN=[],awTT=[], awAV=[],awAN=[],awAT=[], prpV=[],prpN=[],prpT=[], ssnV=[],ssnN=[],ssnT=[];
 
     const pushQuad = (vA, nA, tA, a0, a1, a2, a3) => {
       const b = vA.length / 3; vA.push(...a0, ...a1, ...a2, ...a3);
@@ -585,8 +603,9 @@
 
     const bStyleBuckets = [
       { color: [0.34, 0.44, 0.56, 1], v:[], n:[], t:[] },
-      { color: [0.46, 0.42, 0.37, 1], v:[], n:[], t:[] },
-      { color: [0.26, 0.32, 0.42, 1], v:[], n:[], t:[] }
+      { color: [0.48, 0.43, 0.37, 1], v:[], n:[], t:[] },
+      { color: [0.25, 0.31, 0.41, 1], v:[], n:[], t:[] },
+      { color: [0.54, 0.34, 0.28, 1], v:[], n:[], t:[] }
     ];
 
     for (const blk of (world.cityBlocks || [])) {
@@ -601,16 +620,45 @@
           }
         }
       } else {
-        for (const b of blk.buildings) {
-          const bk = bStyleBuckets[b.style % 3];
-          const podH = Math.min(10, b.h * 0.22);
-          buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, podH*0.5, b.w*0.52, b.d*0.52, podH*0.5);
-          buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, b.h*0.5, b.w*0.46, b.d*0.46, b.h*0.5);
-          buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, b.h+2.5, b.w*0.28, b.d*0.28, 2.5);
-          if (b.h > 55) {
-            buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, b.h+9.0, 0.45, 0.45, 5.5);
-            buildBoxArrays(nsV, nsN, nsT, b.x, b.y + b.d*0.47, 13.5, b.w*0.32, 0.25, 2.2);
+        // Avenue sidewalk planters & street trees lining each block
+        for (const pxOff of [-38, 0, 38]) {
+          for (const pySide of [-blk.d*0.47, blk.d*0.47]) {
+            buildBoxArrays(trV, trN, trT, blk.cx + pxOff, blk.cy + pySide, 2.0, 0.24, 0.24, 2.0);
+            buildBoxArrays(lfV, lfN, lfT, blk.cx + pxOff, blk.cy + pySide, 4.2, 1.8, 1.8, 1.3);
+            buildBoxArrays(prpV, prpN, prpT, blk.cx + pxOff + 5.0, blk.cy + pySide, 0.4, 1.1, 0.45, 0.35);
           }
+        }
+        // Fuel / Nitro Pit Station in corner slot
+        if (blk.isGasBlock && blk.gasPos) {
+          const [gx, gy] = blk.gasPos;
+          buildBoxArrays(prpV, prpN, prpT, gx, gy, 5.2, 13.0, 10.0, 0.45);
+          buildBoxArrays(ssnV, ssnN, ssnT, gx, gy - 10.2, 5.2, 12.6, 0.25, 0.42);
+          for (const px of [-8, 8]) {
+            for (const py of [-6, 6]) buildBoxArrays(lpV, lpN, lpT, gx+px, gy+py, 2.6, 0.35, 0.35, 2.6);
+          }
+          for (const py of [-3.5, 3.5]) {
+            buildBoxArrays(awRV, awRN, awRT, gx - 3.5, gy + py, 1.1, 0.8, 0.55, 1.1);
+            buildBoxArrays(awRV, awRN, awRT, gx + 3.5, gy + py, 1.1, 0.8, 0.55, 1.1);
+          }
+        }
+        // Diverse Shops, Cafes, Apartments & Skyscrapers
+        for (const b of blk.buildings) {
+          const bk = bStyleBuckets[b.style % 4];
+          const podH = Math.min(6.2, b.h * 0.42);
+          buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, podH*0.5, b.w*0.50, b.d*0.50, podH*0.5);
+          buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, b.h*0.5, b.w*0.44, b.d*0.44, b.h*0.5);
+          buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, b.h+1.8, b.w*0.26, b.d*0.26, 1.8);
+          buildBoxArrays(prpV, prpN, prpT, b.x - b.w*0.14, b.y + b.d*0.12, b.h+0.8, 1.4, 1.4, 0.8);
+          if (b.h > 50) {
+            buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, b.h+7.5, 0.42, 0.42, 4.8);
+            buildBoxArrays(nsV, nsN, nsT, b.x, b.y + b.d*0.45, 14.5, b.w*0.30, 0.25, 2.0);
+          }
+        }
+        // Street-Facing Shop Awnings & Illuminated Shop Signs
+        for (const sh of (blk.shops || [])) {
+          const awTgt = sh.awningTint === 0 ? [awRV, awRN, awRT] : (sh.awningTint === 1 ? [awTV, awTN, awTT] : [awAV, awAN, awAT]);
+          buildBoxArrays(awTgt[0], awTgt[1], awTgt[2], sh.x, sh.y, 4.0, sh.w*0.45, 1.4, 0.22);
+          buildBoxArrays(ssnV, ssnN, ssnT, sh.x, sh.y, 5.1, sh.w*0.34, 0.20, 0.48);
         }
       }
     }
@@ -666,6 +714,11 @@
     cityYachtMesh = ytV.length ? uploadMesh({ verts:ytV, norms:ytN, tris:ytT, section:0 }) : null;
     cityPalmLeafMesh = plV.length ? uploadMesh({ verts:plV, norms:plN, tris:plT, section:0 }) : null;
     cityBridgeMesh = brV.length ? uploadMesh({ verts:brV, norms:brN, tris:brT, section:0 }) : null;
+    cityAwningRedMesh = awRV.length ? uploadMesh({ verts:awRV, norms:awRN, tris:awRT, section:0 }) : null;
+    cityAwningTealMesh = awTV.length ? uploadMesh({ verts:awTV, norms:awTN, tris:awTT, section:0 }) : null;
+    cityAwningAmberMesh = awAV.length ? uploadMesh({ verts:awAV, norms:awAN, tris:awAT, section:0 }) : null;
+    cityPropsMesh = prpV.length ? uploadMesh({ verts:prpV, norms:prpN, tris:prpT, section:0 }) : null;
+    cityShopSignMesh = ssnV.length ? uploadMesh({ verts:ssnV, norms:ssnN, tris:ssnT, section:0 }) : null;
     buildingGroups = bStyleBuckets.filter(b => b.v.length>0).map(b => ({ color:b.color, mesh:uploadMesh({ verts:b.v, norms:b.n, tris:b.t, section:0 }) }));
     cpMeshes = world.checkpoints || [];
   }
@@ -963,27 +1016,63 @@
   };
 
   function drawCityMapBase(ctx, W, H, s, isFull) {
-    ctx.fillStyle = '#0a1220'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#070f1c'; ctx.fillRect(0, 0, W, H);
     const toMap = p => isFull
       ? [W*0.5 + (p[0]/560)*(W*0.44), H*0.5 - (p[1]/500)*(H*0.44)]
       : [W*0.5 + ((p[0]-s.vehicle.pos[0])/220)*(W*0.45), H*0.5 - ((p[1]-s.vehicle.pos[1])/220)*(H*0.45)];
-    // Bayfront Coastal Ocean & Sandy Beach on World Map
-    const [bx0, by0] = toMap([445, 700]), [bx1, by1] = toMap([490, -700]);
-    ctx.fillStyle = 'rgba(194, 166, 114, 0.35)'; ctx.fillRect(bx0, by0, Math.max(4, bx1 - bx0), by1 - by0);
-    const [ox0, oy0] = toMap([488, 900]), [ox1, oy1] = toMap([900, -900]);
-    ctx.fillStyle = 'rgba(12, 62, 108, 0.72)'; ctx.fillRect(ox0, oy0, ox1 - ox0, oy1 - oy0);
 
+    // Subtle topographic grid lines
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.06)'; ctx.lineWidth = 1;
+    for (let g = -400; g <= 400; g += 80) {
+      const [gx0, gy0] = toMap([g, 500]), [gx1, gy1] = toMap([g, -500]);
+      ctx.beginPath(); ctx.moveTo(gx0, gy0); ctx.lineTo(gx1, gy1); ctx.stroke();
+      const [hx0, hy0] = toMap([-500, g]), [hx1, hy1] = toMap([500, g]);
+      ctx.beginPath(); ctx.moveTo(hx0, hy0); ctx.lineTo(hx1, hy1); ctx.stroke();
+    }
+
+    // Bayfront Coastal Ocean & Sandy Beach
+    const [bx0, by0] = toMap([440, 750]), [bx1, by1] = toMap([492, -750]);
+    ctx.fillStyle = 'rgba(212, 180, 122, 0.45)'; ctx.fillRect(bx0, by0, Math.max(4, bx1 - bx0), by1 - by0);
+    const [ox0, oy0] = toMap([490, 950]), [ox1, oy1] = toMap([950, -950]);
+    const oGrad = ctx.createLinearGradient(ox0, 0, ox1, 0);
+    oGrad.addColorStop(0, 'rgba(14, 92, 148, 0.85)');
+    oGrad.addColorStop(1, 'rgba(8, 44, 84, 0.95)');
+    ctx.fillStyle = oGrad; ctx.fillRect(ox0, oy0, ox1 - ox0, oy1 - oy0);
+
+    // City Blocks, Parks, Shops & Individual 3D-shaded Building Footprints
     (worldData.cityBlocks || []).forEach(b => {
       const [x0, y0] = toMap([b.cx - b.w*0.5, b.cy + b.d*0.5]), [x1, y1] = toMap([b.cx + b.w*0.5, b.cy - b.d*0.5]);
-      ctx.fillStyle = b.isPark ? 'rgba(22, 75, 48, 0.7)' : 'rgba(24, 34, 52, 0.9)';
+      ctx.fillStyle = b.isPark ? 'rgba(22, 92, 56, 0.78)' : 'rgba(20, 30, 46, 0.94)';
       ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      if (b.isPark) {
+        ctx.strokeStyle = 'rgba(134, 239, 172, 0.25)'; ctx.lineWidth = 1.2;
+        ctx.strokeRect(x0 + 4, y0 + 4, (x1 - x0) - 8, (y1 - y0) - 8);
+      } else {
+        (b.buildings || []).forEach(bld => {
+          const [bxA, byA] = toMap([bld.x - bld.w*0.48, bld.y + bld.d*0.48]);
+          const [bxB, byB] = toMap([bld.x + bld.w*0.48, bld.y - bld.d*0.48]);
+          ctx.fillStyle = 'rgba(0,0,0,0.45)';
+          ctx.fillRect(bxA + 2, byA + 2, bxB - bxA, byB - byA);
+          ctx.fillStyle = bld.h > 45 ? 'rgba(71, 95, 130, 0.92)' : (bld.h < 18 ? 'rgba(94, 72, 62, 0.88)' : 'rgba(46, 62, 86, 0.90)');
+          ctx.fillRect(bxA, byA, bxB - bxA, byB - byA);
+        });
+        if (b.isGasBlock && b.gasPos) {
+          const [gx, gy] = toMap(b.gasPos);
+          ctx.fillStyle = '#fb923c'; ctx.beginPath(); ctx.arc(gx, gy, isFull ? 5 : 4, 0, Math.PI*2); ctx.fill();
+          if (isFull) { ctx.fillStyle = '#fed7aa'; ctx.font = 'bold 9px sans-serif'; ctx.fillText('GAS/SHOP', gx + 7, gy + 3); }
+        }
+      }
     });
+
+    // Paved Avenues & Runway Strips
     (worldData.cityStreets || []).forEach(st => {
-      ctx.strokeStyle = st.isRunway ? 'rgba(148, 163, 184, 0.95)' : 'rgba(100, 116, 139, 0.85)';
-      ctx.lineWidth = st.isRunway ? (isFull ? 12 : 18) : (isFull ? 6 : 10);
+      ctx.strokeStyle = st.isRunway ? 'rgba(148, 163, 184, 0.95)' : 'rgba(71, 85, 105, 0.92)';
+      ctx.lineWidth = st.isRunway ? (isFull ? 13 : 20) : (isFull ? 6 : 11);
       const a = st.axis === 'x' ? [st.min, st.coord] : [st.coord, st.min], b = st.axis === 'x' ? [st.max, st.coord] : [st.coord, st.max];
       const [ax, ay] = toMap(a), [bx, by] = toMap(b);
       ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      ctx.strokeStyle = st.isRunway ? 'rgba(248, 250, 252, 0.85)' : 'rgba(250, 204, 21, 0.35)';
+      ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
     });
     const route = (worldData.raceRoutes && worldData.raceRoutes[s.raceMode]) || worldData.centerline || [];
     if (route.length > 1) {
@@ -997,16 +1086,24 @@
     ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(cx, cy); ctx.stroke(); ctx.restore();
 
     if (isFull) {
+      const roadLabels = [
+        ['HORIZON BLVD', [-240, 8]], ['VINEWOOD AVE', [-152, 230]],
+        ['BAYFRONT HWY', [330, 60]], ['HARBOR WAY', [-312, -230]], ['RUNWAY 27L', [-140, -424]]
+      ];
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.72)'; ctx.font = 'bold 9px sans-serif';
+      roadLabels.forEach(([lbl, rp]) => { const [lx, ly] = toMap(rp); ctx.fillText(lbl, lx, ly); });
       (worldData.regions || []).forEach(r => {
         const [x,y] = toMap(r.pos);
         ctx.fillStyle = '#ffd54f'; ctx.beginPath(); ctx.arc(x, y, 6.5, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5; ctx.stroke();
         ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(r.name, x+10, y+4);
       });
+      ctx.fillStyle = '#7ae9ff'; ctx.font = 'bold 12px sans-serif'; ctx.fillText('N ↑', W - 32, 24);
     }
     (s.traffic || []).forEach(tc => { const [tx, ty] = toMap(tc.pos); ctx.fillStyle = 'rgba(226, 232, 240, 0.55)'; ctx.fillRect(tx-2, ty-2, 4, 4); });
     ctx.fillStyle = '#ffd740'; ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI*2); ctx.fill();
     (s.opponents || [s.remote]).forEach(op => { const [rx, ry] = toMap(op.pos); ctx.fillStyle = '#ff5252'; ctx.beginPath(); ctx.arc(rx, ry, 4, 0, Math.PI*2); ctx.fill(); });
-    ctx.fillStyle = '#00e5ff'; ctx.beginPath(); ctx.arc(px, py, isFull ? 6.5 : 5.5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#00e5ff'; ctx.beginPath(); ctx.arc(px, py, isFull ? 7 : 5.5, 0, Math.PI*2); ctx.fill();
   }
 
   wmCanvas.addEventListener('click', e => {
@@ -1484,6 +1581,16 @@
         gl.uniform1i(uMatMode, 0);
         gl.uniform4fv(uColor, [0.0, 0.88, 1.0, 1.0]); gl.uniform1f(uEmissive, isNight || isSunset ? 2.1 : 0.75);
         gl.bindVertexArray(cityNeonSignMesh.vao); gl.drawElements(gl.TRIANGLES, cityNeonSignMesh.count, cityNeonSignMesh.idxType, 0);
+        gl.uniform1f(uEmissive, 0);
+      }
+      gl.uniform1i(uMatMode, 0); gl.uniform1f(uMetallic, 0.15); gl.uniform1f(uRoughness, 0.65); gl.uniform1f(uEmissive, 0);
+      if (cityAwningRedMesh) { gl.uniform4fv(uColor, [0.85, 0.14, 0.16, 1]); gl.bindVertexArray(cityAwningRedMesh.vao); gl.drawElements(gl.TRIANGLES, cityAwningRedMesh.count, cityAwningRedMesh.idxType, 0); }
+      if (cityAwningTealMesh) { gl.uniform4fv(uColor, [0.08, 0.62, 0.68, 1]); gl.bindVertexArray(cityAwningTealMesh.vao); gl.drawElements(gl.TRIANGLES, cityAwningTealMesh.count, cityAwningTealMesh.idxType, 0); }
+      if (cityAwningAmberMesh) { gl.uniform4fv(uColor, [0.90, 0.56, 0.12, 1]); gl.bindVertexArray(cityAwningAmberMesh.vao); gl.drawElements(gl.TRIANGLES, cityAwningAmberMesh.count, cityAwningAmberMesh.idxType, 0); }
+      if (cityPropsMesh) { gl.uniform4fv(uColor, [0.30, 0.34, 0.40, 1]); gl.bindVertexArray(cityPropsMesh.vao); gl.drawElements(gl.TRIANGLES, cityPropsMesh.count, cityPropsMesh.idxType, 0); }
+      if (cityShopSignMesh) {
+        gl.uniform4fv(uColor, [1.0, 0.72, 0.22, 1]); gl.uniform1f(uEmissive, isNight || isSunset ? 2.2 : 1.0);
+        gl.bindVertexArray(cityShopSignMesh.vao); gl.drawElements(gl.TRIANGLES, cityShopSignMesh.count, cityShopSignMesh.idxType, 0);
         gl.uniform1f(uEmissive, 0);
       }
 
