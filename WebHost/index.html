@@ -18,9 +18,11 @@
       <span>APEX HORIZON</span>
       <span class="badge" id="activeCarName">Apex V10 GT</span>
       <span class="badge mode-pill" id="activeModeBadge">CIRCUIT RACE</span>
+      <span class="badge career-pill" id="careerBadge">LVL 1 · $350,000</span>
     </div>
     <div class="top-actions">
       <button id="btnModeDrive" class="nav-btn active">DRIVE</button>
+      <button id="btnMissions" class="nav-btn mission-nav-btn">MISSIONS</button>
       <button id="btnRaceModes" class="nav-btn">RACE MODES</button>
       <button id="btnWorldMap" class="nav-btn">WORLD MAP [M]</button>
       <button id="btnModeGarage" class="nav-btn">3D GARAGE</button>
@@ -134,6 +136,32 @@
       <strong>Drive:</strong> W/S Throttle/Brake · A/D Steer · Space Handbrake · Shift Nitro · E/Q Gear · M World Map · C Camera
     </div>
 
+    <!-- Active Mission HUD Banner -->
+    <div id="missionHudBanner" class="mission-hud glass-panel hidden">
+      <div class="mission-hud-head">
+        <span class="mission-tag">ACTIVE MISSION</span>
+        <span id="missionTimer" class="mission-timer">01:00</span>
+      </div>
+      <div id="missionTitle" class="mission-title">Courier Rush</div>
+      <div id="missionObjective" class="mission-obj">Deliver express cargo across downtown (0/3)</div>
+      <div class="mission-bar-row">
+        <div class="meter-track"><div class="meter-fill nitro-fill" id="missionProgressBar"></div></div>
+        <button id="btnAbortMission" class="mini-btn">ABORT</button>
+      </div>
+    </div>
+
+    <!-- Match / Mission Reward Popup -->
+    <div id="rewardToast" class="reward-toast glass-panel hidden">
+      <div class="reward-tag">PAYOUT &amp; REWARDS</div>
+      <h3 id="rewardTitle">RACE COMPLETED</h3>
+      <div class="reward-amounts">
+        <span class="reward-cash" id="rewardCredits">+$25,000</span>
+        <span class="reward-xp" id="rewardXp">+450 XP</span>
+      </div>
+      <div id="rewardBreakdown" class="reward-break">1st Place Finish · Clean Driving Bonus</div>
+      <button id="btnClaimReward" class="accent-btn">COLLECT REWARD</button>
+    </div>
+
     <!-- On-Screen Touch HUD -->
     <div id="touchOverlay" class="hidden">
       <button class="touch-btn" id="touchLeft" data-action="left">◀</button>
@@ -169,16 +197,35 @@
           <p>Technical 90-degree harbor street corners built for controlled handbrake drifts.</p>
         </div>
         <div class="mode-card" data-mode="timetrial">
-          <div class="mode-tag">SOLO HOTLAP</div>
+          <div class="mode-tag">SOLO HOTLAP · PRIZE: $18K</div>
           <h3>Expressway Time Trial</h3>
-          <p>Clean outer-perimeter highway run to set your fastest city lap record.</p>
+          <p>Clean outer-perimeter highway run to set your fastest city lap record and earn time bonuses.</p>
+        </div>
+        <div class="mode-card" data-mode="drag">
+          <div class="mode-tag">RUNWAY 1/2 MILE · PRIZE: $22K</div>
+          <h3>Horizon Runway Drag</h3>
+          <p>Pure straight-line acceleration battle down Horizon International Airport runway.</p>
         </div>
         <div class="mode-card" data-mode="freeroam">
           <div class="mode-tag">OPEN CITY · LIVE TRAFFIC</div>
           <h3>Open World City Free Roam</h3>
-          <p>Explore the full 5x5 avenue grid, city parks, traffic, dynamic weather &amp; day/sunset/night.</p>
+          <p>Explore the full 5x5 avenue grid, coastal bayfront, airport runway, traffic, and missions.</p>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- OPEN WORLD MISSIONS MODAL -->
+  <div id="missionsModal" class="modal-backdrop hidden">
+    <div class="modal-card glass-panel">
+      <div class="modal-head">
+        <h2>OPEN WORLD MISSIONS &amp; CONTRACTS</h2>
+        <div class="row-inline">
+          <span class="map-hint" id="careerStatsSummary">Level 1 Driver · 0 Wins · 0 Missions</span>
+          <button id="btnCloseMissions" class="mini-btn">✕ CLOSE</button>
+        </div>
+      </div>
+      <div id="missionsGrid" class="modes-grid"></div>
     </div>
   </div>
 
@@ -186,9 +233,10 @@
   <div id="worldMapModal" class="modal-backdrop hidden">
     <div class="modal-card world-map-card glass-panel">
       <div class="modal-head">
-        <h2>APEX HORIZON — WORLD MAP &amp; GPS</h2>
+        <h2>APEX HORIZON — WORLD MAP &amp; SPAWN SELECTOR</h2>
         <div class="row-inline">
-          <span class="map-hint">Click any region pin or road to set GPS or Fast Travel</span>
+          <button id="btnMapModeSpawn" class="mini-btn active">CLICK MAP: SPAWN &amp; DRIVE HERE</button>
+          <button id="btnMapModeGps" class="mini-btn">CLICK MAP: SET GPS ROUTE</button>
           <button id="btnCloseMap" class="mini-btn">✕ CLOSE [M]</button>
         </div>
       </div>

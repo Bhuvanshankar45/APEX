@@ -202,6 +202,13 @@
       baseCol += vec3((n2 - 0.5) * 0.032);
       rough = clamp(rough - puddle * (1.0 - rough) * 0.48, 0.04, 0.92);
       met = clamp(met + puddle * 0.22, 0.0, 0.85);
+    } else if (uMatMode == 5) {
+      // GTA V Coastal Ocean Water with animated capillary waves
+      float w1 = noise2(vWorldPos.xz * 0.16 + vec2(uTimeSec * 0.45, uTimeSec * 0.25));
+      float w2 = noise2(vWorldPos.xz * 0.42 - vec2(uTimeSec * 0.30, uTimeSec * 0.55));
+      N = normalize(vec3((w1 - 0.5) * 0.22, 1.0, (w2 - 0.5) * 0.22));
+      baseCol = mix(vec3(0.03, 0.16, 0.28), vec3(0.07, 0.30, 0.42), w1);
+      met = 0.72; rough = 0.07;
     }
 
     float diff = max(dot(N, L1), 0.0) * 0.92 + max(dot(N, L2), 0.0) * 0.28 + uAmbient;
@@ -414,6 +421,7 @@
   let cityRoadMesh=null, cityDashesMesh=null, cityYellowMesh=null, cityCrosswalkMesh=null;
   let citySidewalkMesh=null, cityParkMesh=null, cityTreeTrunkMesh=null, cityTreeLeafMesh=null;
   let cityLampPoleMesh=null, cityLampBulbMesh=null, signalGreenMesh=null, signalRedMesh=null;
+  let cityBeachMesh=null, cityOceanMesh=null, cityNeonSignMesh=null;
   let buildingGroups = [], cpMeshes = [];
   let playerMeshes=null, remoteMeshes=null, garageCarMesh=null, loadedMeshVersion=-1;
   const smokeParticles=[], dustParticles=[], airStreaks=[], rainDrops=[];
@@ -424,6 +432,7 @@
     const rV=[],rN=[],rT=[], dV=[],dN=[],dT=[], yV=[],yN=[],yT=[], cV=[],cN=[],cT=[];
     const sV=[],sN=[],sT=[], pV=[],pN=[],pT=[], trV=[],trN=[],trT=[], lfV=[],lfN=[],lfT=[];
     const lpV=[],lpN=[],lpT=[], lbV=[],lbN=[],lbT=[], sgV=[],sgN=[],sgT=[], srV=[],srN=[],srT=[];
+    const bhV=[],bhN=[],bhT=[], ocV=[],ocN=[],ocT=[], nsV=[],nsN=[],nsT=[];
 
     const pushQuad = (vA, nA, tA, a0, a1, a2, a3) => {
       const b = vA.length / 3; vA.push(...a0, ...a1, ...a2, ...a3);
@@ -435,14 +444,27 @@
       const hw = s.halfWidth;
       if (s.axis === 'x') {
         pushQuad(rV,rN,rT, [s.min, s.coord-hw, 0.015], [s.max, s.coord-hw, 0.015], [s.max, s.coord+hw, 0.015], [s.min, s.coord+hw, 0.015]);
-        pushQuad(yV,yN,yT, [s.min, s.coord-0.25, 0.024], [s.max, s.coord-0.25, 0.024], [s.max, s.coord-0.08, 0.024], [s.min, s.coord-0.08, 0.024]);
-        pushQuad(yV,yN,yT, [s.min, s.coord+0.08, 0.024], [s.max, s.coord+0.08, 0.024], [s.max, s.coord+0.25, 0.024], [s.min, s.coord+0.25, 0.024]);
-        for (let x = s.min + 10; x < s.max - 10; x += 14) {
-          pushQuad(dV,dN,dT, [x, s.coord-hw*0.5, 0.024], [x+6, s.coord-hw*0.5, 0.024], [x+6, s.coord-hw*0.5+0.16, 0.024], [x, s.coord-hw*0.5+0.16, 0.024]);
-          pushQuad(dV,dN,dT, [x, s.coord+hw*0.5, 0.024], [x+6, s.coord+hw*0.5, 0.024], [x+6, s.coord+hw*0.5+0.16, 0.024], [x, s.coord+hw*0.5+0.16, 0.024]);
-          if (Math.abs(x) % 56 < 14) {
-            buildBoxArrays(lpV, lpN, lpT, x, s.coord - hw - 1.2, 3.4, 0.12, 0.12, 3.4);
-            buildBoxArrays(lbV, lbN, lbT, x, s.coord - hw - 0.5, 6.7, 0.35, 0.65, 0.12);
+        if (s.isRunway) {
+          // Runway threshold piano keys & white edge lines
+          for (let ky = -hw + 2; ky <= hw - 2; ky += 3.2) {
+            pushQuad(cV,cN,cT, [s.min+6, s.coord+ky-0.8, 0.025], [s.min+22, s.coord+ky-0.8, 0.025], [s.min+22, s.coord+ky+0.8, 0.025], [s.min+6, s.coord+ky+0.8, 0.025]);
+            pushQuad(cV,cN,cT, [s.max-22, s.coord+ky-0.8, 0.025], [s.max-6, s.coord+ky-0.8, 0.025], [s.max-6, s.coord+ky+0.8, 0.025], [s.max-22, s.coord+ky+0.8, 0.025]);
+          }
+          for (let x = s.min + 32; x < s.max - 32; x += 28) {
+            pushQuad(dV,dN,dT, [x, s.coord-0.45, 0.025], [x+16, s.coord-0.45, 0.025], [x+16, s.coord+0.45, 0.025], [x, s.coord+0.45, 0.025]);
+          }
+          pushQuad(dV,dN,dT, [s.min, s.coord-hw+0.6, 0.025], [s.max, s.coord-hw+0.6, 0.025], [s.max, s.coord-hw+1.1, 0.025], [s.min, s.coord-hw+1.1, 0.025]);
+          pushQuad(dV,dN,dT, [s.min, s.coord+hw-1.1, 0.025], [s.max, s.coord+hw-1.1, 0.025], [s.max, s.coord+hw-0.6, 0.025], [s.min, s.coord+hw-0.6, 0.025]);
+        } else {
+          pushQuad(yV,yN,yT, [s.min, s.coord-0.25, 0.024], [s.max, s.coord-0.25, 0.024], [s.max, s.coord-0.08, 0.024], [s.min, s.coord-0.08, 0.024]);
+          pushQuad(yV,yN,yT, [s.min, s.coord+0.08, 0.024], [s.max, s.coord+0.08, 0.024], [s.max, s.coord+0.25, 0.024], [s.min, s.coord+0.25, 0.024]);
+          for (let x = s.min + 10; x < s.max - 10; x += 14) {
+            pushQuad(dV,dN,dT, [x, s.coord-hw*0.5, 0.024], [x+6, s.coord-hw*0.5, 0.024], [x+6, s.coord-hw*0.5+0.16, 0.024], [x, s.coord-hw*0.5+0.16, 0.024]);
+            pushQuad(dV,dN,dT, [x, s.coord+hw*0.5, 0.024], [x+6, s.coord+hw*0.5, 0.024], [x+6, s.coord+hw*0.5+0.16, 0.024], [x, s.coord+hw*0.5+0.16, 0.024]);
+            if (Math.abs(x) % 56 < 14) {
+              buildBoxArrays(lpV, lpN, lpT, x, s.coord - hw - 1.2, 3.4, 0.12, 0.12, 3.4);
+              buildBoxArrays(lbV, lbN, lbT, x, s.coord - hw - 0.5, 6.7, 0.35, 0.65, 0.12);
+            }
           }
         }
       } else {
@@ -496,10 +518,17 @@
           buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, podH*0.5, b.w*0.52, b.d*0.52, podH*0.5);
           buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, b.h*0.5, b.w*0.46, b.d*0.46, b.h*0.5);
           buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, b.h+2.5, b.w*0.28, b.d*0.28, 2.5);
-          if (b.h > 55) buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, b.h+9.0, 0.45, 0.45, 5.5);
+          if (b.h > 55) {
+            buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, b.h+9.0, 0.45, 0.45, 5.5);
+            buildBoxArrays(nsV, nsN, nsT, b.x, b.y + b.d*0.47, 13.5, b.w*0.32, 0.25, 2.2);
+          }
         }
       }
     }
+
+    // Bayfront Coastline Beach & GTA V Ocean Water
+    pushQuad(bhV,bhN,bhT, [440,-1050,0.008], [492,-1050,0.008], [492,1050,0.008], [440,1050,0.008]);
+    pushQuad(ocV,ocN,ocT, [490,-1150,0.012], [1150,-1150,0.012], [1150,1150,0.012], [490,1150,0.012]);
 
     cityRoadMesh = rV.length ? uploadMesh({ verts:rV, norms:rN, tris:rT, section:0 }) : null;
     cityDashesMesh = dV.length ? uploadMesh({ verts:dV, norms:dN, tris:dT, section:0 }) : null;
@@ -513,6 +542,9 @@
     cityLampBulbMesh = lbV.length ? uploadMesh({ verts:lbV, norms:lbN, tris:lbT, section:0 }) : null;
     signalGreenMesh = sgV.length ? uploadMesh({ verts:sgV, norms:sgN, tris:sgT, section:0 }) : null;
     signalRedMesh = srV.length ? uploadMesh({ verts:srV, norms:srN, tris:srT, section:0 }) : null;
+    cityBeachMesh = bhV.length ? uploadMesh({ verts:bhV, norms:bhN, tris:bhT, section:0 }) : null;
+    cityOceanMesh = ocV.length ? uploadMesh({ verts:ocV, norms:ocN, tris:ocT, section:0 }) : null;
+    cityNeonSignMesh = nsV.length ? uploadMesh({ verts:nsV, norms:nsN, tris:nsT, section:0 }) : null;
     buildingGroups = bStyleBuckets.filter(b => b.v.length>0).map(b => ({ color:b.color, mesh:uploadMesh({ verts:b.v, norms:b.n, tris:b.t, section:0 }) }));
     cpMeshes = world.checkpoints || [];
   }
@@ -654,7 +686,7 @@
   window.addEventListener('keydown', e => {
     if (keys[e.code]) return; keys[e.code] = true;
     if (e.code === 'KeyM') toggleModal('worldMapModal');
-    if (e.code === 'Escape') { toggleModal('worldMapModal', false); toggleModal('raceModesModal', false); }
+    if (e.code === 'Escape') { toggleModal('worldMapModal', false); toggleModal('raceModesModal', false); toggleModal('missionsModal', false); }
     if (e.code === 'KeyC') postAction({ action: 'cycleCamera' });
     if (e.code === 'KeyE') postAction({ action: 'shiftUp' });
     if (e.code === 'KeyQ') postAction({ action: 'shiftDown' });
@@ -704,6 +736,10 @@
 
   document.getElementById('btnModeDrive').onclick = () => postAction({ action:'switchScreen', screen:'drive' });
   document.getElementById('btnModeGarage').onclick = () => postAction({ action:'switchScreen', screen:'garage' });
+  document.getElementById('btnMissions').onclick = () => toggleModal('missionsModal', true);
+  document.getElementById('btnCloseMissions').onclick = () => toggleModal('missionsModal', false);
+  document.getElementById('btnAbortMission').onclick = () => postAction({ action:'abortMission' });
+  document.getElementById('btnClaimReward').onclick = () => postAction({ action:'dismissReward' });
   document.getElementById('btnRaceModes').onclick = () => toggleModal('raceModesModal', true);
   document.getElementById('btnCloseModes').onclick = () => toggleModal('raceModesModal', false);
   document.getElementById('btnWorldMap').onclick = () => toggleModal('worldMapModal', true);
@@ -764,19 +800,37 @@
 
   const mmCanvas = document.getElementById('minimapCanvas'), mmCtx = mmCanvas.getContext('2d');
   const wmCanvas = document.getElementById('worldMapCanvas'), wmCtx = wmCanvas.getContext('2d');
+  let mapClickMode = 'spawn';
+  document.getElementById('btnMapModeSpawn').onclick = () => {
+    mapClickMode = 'spawn';
+    document.getElementById('btnMapModeSpawn').classList.add('active');
+    document.getElementById('btnMapModeGps').classList.remove('active');
+  };
+  document.getElementById('btnMapModeGps').onclick = () => {
+    mapClickMode = 'gps';
+    document.getElementById('btnMapModeGps').classList.add('active');
+    document.getElementById('btnMapModeSpawn').classList.remove('active');
+  };
 
   function drawCityMapBase(ctx, W, H, s, isFull) {
     ctx.fillStyle = '#0a1220'; ctx.fillRect(0, 0, W, H);
     const toMap = p => isFull
-      ? [W*0.5 + (p[0]/460)*(W*0.44), H*0.5 - (p[1]/460)*(H*0.44)]
+      ? [W*0.5 + (p[0]/560)*(W*0.44), H*0.5 - (p[1]/500)*(H*0.44)]
       : [W*0.5 + ((p[0]-s.vehicle.pos[0])/220)*(W*0.45), H*0.5 - ((p[1]-s.vehicle.pos[1])/220)*(H*0.45)];
+    // Bayfront Coastal Ocean & Sandy Beach on World Map
+    const [bx0, by0] = toMap([445, 700]), [bx1, by1] = toMap([490, -700]);
+    ctx.fillStyle = 'rgba(194, 166, 114, 0.35)'; ctx.fillRect(bx0, by0, Math.max(4, bx1 - bx0), by1 - by0);
+    const [ox0, oy0] = toMap([488, 900]), [ox1, oy1] = toMap([900, -900]);
+    ctx.fillStyle = 'rgba(12, 62, 108, 0.72)'; ctx.fillRect(ox0, oy0, ox1 - ox0, oy1 - oy0);
+
     (worldData.cityBlocks || []).forEach(b => {
       const [x0, y0] = toMap([b.cx - b.w*0.5, b.cy + b.d*0.5]), [x1, y1] = toMap([b.cx + b.w*0.5, b.cy - b.d*0.5]);
       ctx.fillStyle = b.isPark ? 'rgba(22, 75, 48, 0.7)' : 'rgba(24, 34, 52, 0.9)';
       ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
     });
-    ctx.strokeStyle = 'rgba(100, 116, 139, 0.85)'; ctx.lineWidth = isFull ? 6 : 10;
     (worldData.cityStreets || []).forEach(st => {
+      ctx.strokeStyle = st.isRunway ? 'rgba(148, 163, 184, 0.95)' : 'rgba(100, 116, 139, 0.85)';
+      ctx.lineWidth = st.isRunway ? (isFull ? 12 : 18) : (isFull ? 6 : 10);
       const a = st.axis === 'x' ? [st.min, st.coord] : [st.coord, st.min], b = st.axis === 'x' ? [st.max, st.coord] : [st.coord, st.max];
       const [ax, ay] = toMap(a), [bx, by] = toMap(b);
       ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
@@ -788,6 +842,10 @@
       if (s.raceMode === 'circuit' || s.raceMode === 'drift' || s.raceMode === 'timetrial') ctx.closePath();
       ctx.stroke();
     }
+    const [px, py] = toMap(s.vehicle.pos), [cx, cy] = toMap(s.hud.nextCP);
+    ctx.save(); ctx.setLineDash([6, 5]); ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(cx, cy); ctx.stroke(); ctx.restore();
+
     if (isFull) {
       (worldData.regions || []).forEach(r => {
         const [x,y] = toMap(r.pos);
@@ -796,19 +854,25 @@
       });
     }
     (s.traffic || []).forEach(tc => { const [tx, ty] = toMap(tc.pos); ctx.fillStyle = 'rgba(226, 232, 240, 0.55)'; ctx.fillRect(tx-2, ty-2, 4, 4); });
-    const [cx, cy] = toMap(s.hud.nextCP); ctx.fillStyle = '#ffd740'; ctx.beginPath(); ctx.arc(cx, cy, 4.5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#ffd740'; ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI*2); ctx.fill();
     (s.opponents || [s.remote]).forEach(op => { const [rx, ry] = toMap(op.pos); ctx.fillStyle = '#ff5252'; ctx.beginPath(); ctx.arc(rx, ry, 4, 0, Math.PI*2); ctx.fill(); });
-    const [px, py] = toMap(s.vehicle.pos); ctx.fillStyle = '#00e5ff'; ctx.beginPath(); ctx.arc(px, py, isFull ? 6.5 : 5.5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#00e5ff'; ctx.beginPath(); ctx.arc(px, py, isFull ? 6.5 : 5.5, 0, Math.PI*2); ctx.fill();
   }
 
   wmCanvas.addEventListener('click', e => {
     const rect = wmCanvas.getBoundingClientRect();
     const cx = ((e.clientX - rect.left) / rect.width) * wmCanvas.width, cy = ((e.clientY - rect.top) / rect.height) * wmCanvas.height;
-    postAction({ action:'setGps', pos:[((cx - wmCanvas.width*0.5)/(wmCanvas.width*0.44))*460, ((wmCanvas.height*0.5 - cy)/(wmCanvas.height*0.44))*460, 0] });
+    const wx = ((cx - wmCanvas.width*0.5)/(wmCanvas.width*0.44))*560, wy = ((wmCanvas.height*0.5 - cy)/(wmCanvas.height*0.44))*500;
+    if (mapClickMode === 'spawn') {
+      postAction({ action:'fastTravel', pos:[wx, wy, 0], mode:'freeroam' });
+      toggleModal('worldMapModal', false);
+    } else {
+      postAction({ action:'setGps', pos:[wx, wy, 0] });
+    }
   });
 
   const camNames = ['CHASE', 'COCKPIT', 'HOOD', 'BUMPER', 'CINEMATIC'];
-  const modeLabels = { circuit: 'STREET CIRCUIT', sprint: 'CITY SPRINT', drift: 'HARBOR DRIFT', timetrial: 'TIME TRIAL', freeroam: 'OPEN CITY' };
+  const modeLabels = { circuit: 'STREET CIRCUIT', sprint: 'CITY SPRINT', drift: 'HARBOR DRIFT', timetrial: 'TIME TRIAL', drag: 'RUNWAY DRAG', freeroam: 'OPEN CITY' };
 
   function syncUI(s) {
     currentScreen = s.screen;
@@ -818,6 +882,42 @@
     document.getElementById('garageUi').classList.toggle('hidden', s.screen !== 'garage');
     document.getElementById('activeCarName').textContent = s.vehicle.name;
     document.getElementById('activeModeBadge').textContent = modeLabels[s.raceMode] || 'STREET CIRCUIT';
+    if (s.profileCareer) {
+      document.getElementById('careerBadge').textContent = `LVL ${s.profileCareer.level} · $${s.profileCareer.credits.toLocaleString()}`;
+      document.getElementById('careerStatsSummary').textContent = `Level ${s.profileCareer.level} (${s.profileCareer.xp}/${s.profileCareer.nextLevelXp} XP) · ${s.profileCareer.wins} Wins · ${s.profileCareer.missionsDone} Missions`;
+    }
+    const mBanner = document.getElementById('missionHudBanner');
+    if (s.mission && s.screen === 'drive') {
+      mBanner.classList.remove('hidden');
+      document.getElementById('missionTitle').textContent = s.mission.title;
+      const tSec = Math.max(0, Math.ceil(s.mission.timeLeft));
+      document.getElementById('missionTimer').textContent = `${String(Math.floor(tSec/60)).padStart(2,'0')}:${String(tSec%60).padStart(2,'0')}`;
+      let obj = s.mission.desc, pct = 0;
+      if (s.mission.type === 'delivery' || s.mission.type === 'escort') {
+        obj = `${s.mission.desc} (${s.mission.step}/${s.mission.totalSteps} checkpoints)`;
+        pct = s.mission.step / Math.max(1, s.mission.totalSteps);
+      } else if (s.mission.type === 'drift') {
+        obj = `${s.mission.desc} (${Math.round(s.mission.driftGained)} / ${s.mission.driftGoal} pts)`;
+        pct = Math.min(1, s.mission.driftGained / Math.max(1, s.mission.driftGoal));
+      } else if (s.mission.type === 'speedtrap') {
+        obj = `${s.mission.desc} (Target: ${s.mission.speedGoal} km/h)`;
+        pct = Math.min(1, s.vehicle.speedKmh / Math.max(1, s.mission.speedGoal));
+      }
+      document.getElementById('missionObjective').textContent = obj;
+      document.getElementById('missionProgressBar').style.width = Math.round(pct * 100) + '%';
+    } else {
+      mBanner.classList.add('hidden');
+    }
+    const rToast = document.getElementById('rewardToast');
+    if (s.lastReward && s.screen === 'drive') {
+      rToast.classList.remove('hidden');
+      document.getElementById('rewardTitle').textContent = s.lastReward.title;
+      document.getElementById('rewardCredits').textContent = '+$' + s.lastReward.credits.toLocaleString();
+      document.getElementById('rewardXp').textContent = '+' + s.lastReward.xp + ' XP';
+      document.getElementById('rewardBreakdown').textContent = s.lastReward.breakdown;
+    } else {
+      rToast.classList.add('hidden');
+    }
     document.getElementById('btnCamCycle').textContent = 'CAM: ' + (camNames[s.camera.mode] || 'CHASE') + ' [C]';
 
     if (s.screen === 'drive') {
@@ -900,6 +1000,16 @@
       goBtn.onclick = () => { postAction({ action:'fastTravel', pos:r.pos, mode:r.mode || 'freeroam' }); toggleModal('worldMapModal', false); };
       btns.appendChild(gpsBtn); btns.appendChild(goBtn); regList.appendChild(item);
     });
+    const mGrid = document.getElementById('missionsGrid');
+    if (mGrid) {
+      mGrid.innerHTML = '';
+      (worldData.missions || []).forEach(m => {
+        const card = document.createElement('div'); card.className = 'mode-card';
+        card.innerHTML = `<div class="mode-tag">${m.type.toUpperCase()} · ${m.timeLimit}s LIMIT</div><h3>${m.title}</h3><p>${m.desc}</p><div class="mission-reward-line">+$${m.rewardCredits.toLocaleString()} · +${m.rewardXp} XP</div>`;
+        card.onclick = () => { postAction({ action:'startMission', missionId:m.id }); toggleModal('missionsModal', false); };
+        mGrid.appendChild(card);
+      });
+    }
   }
 
   let latestState = null, stateFetchInFlight = false;
@@ -1072,6 +1182,16 @@
         gl.uniform4fv(uColor, [0.32,0.22,0.14,1]); gl.bindVertexArray(cityTreeTrunkMesh.vao); gl.drawElements(gl.TRIANGLES, cityTreeTrunkMesh.count, cityTreeTrunkMesh.idxType, 0);
         gl.uniform4fv(uColor, wp.snow > 0 ? [0.75,0.84,0.88,1] : [0.15,0.38,0.18,1]); gl.bindVertexArray(cityTreeLeafMesh.vao); gl.drawElements(gl.TRIANGLES, cityTreeLeafMesh.count, cityTreeLeafMesh.idxType, 0);
       }
+      if (cityBeachMesh) {
+        gl.uniform4fv(uColor, wp.snow > 0 ? [0.76,0.78,0.80,1] : [0.76,0.66,0.48,1]); gl.uniform1f(uMetallic, 0.02); gl.uniform1f(uRoughness, 0.92);
+        gl.bindVertexArray(cityBeachMesh.vao); gl.drawElements(gl.TRIANGLES, cityBeachMesh.count, cityBeachMesh.idxType, 0);
+      }
+      if (cityOceanMesh) {
+        gl.uniform1i(uMatMode, 5);
+        gl.uniform4fv(uColor, [0.04,0.20,0.34,1]);
+        gl.bindVertexArray(cityOceanMesh.vao); gl.drawElements(gl.TRIANGLES, cityOceanMesh.count, cityOceanMesh.idxType, 0);
+        gl.uniform1i(uMatMode, 0);
+      }
 
       if (cityRoadMesh) {
         gl.uniform1i(uMatMode, 2);
@@ -1104,6 +1224,12 @@
       for (const grp of buildingGroups) {
         gl.uniform4fv(uColor, grp.color);
         gl.bindVertexArray(grp.mesh.vao); gl.drawElements(gl.TRIANGLES, grp.mesh.count, grp.mesh.idxType, 0);
+      }
+      if (cityNeonSignMesh) {
+        gl.uniform1i(uMatMode, 0);
+        gl.uniform4fv(uColor, [0.0, 0.88, 1.0, 1.0]); gl.uniform1f(uEmissive, isNight || isSunset ? 2.1 : 0.75);
+        gl.bindVertexArray(cityNeonSignMesh.vao); gl.drawElements(gl.TRIANGLES, cityNeonSignMesh.count, cityNeonSignMesh.idxType, 0);
+        gl.uniform1f(uEmissive, 0);
       }
 
       gl.uniform1i(uMatMode, 0);

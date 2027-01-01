@@ -94,20 +94,21 @@
     }
   ];
 
-  // ---- Realistic Open-World City Street Grid (-440m .. +440m) ----
+  // ---- GTA-Style Open-World City Street Grid + Airport Runway + Bayfront Ocean ----
   const AVENUE_COORDS = [-320, -160, 0, 160, 320];
-  const STREET_HALF_WIDTH = 9.0; // 18m wide 4-lane city streets
-  const CITY_LIMIT = 450;
+  const STREET_HALF_WIDTH = 9.0;
+  const CITY_LIMIT = 520;
 
   const CITY_STREETS = [];
   for (const y of AVENUE_COORDS) {
-    CITY_STREETS.push({ axis: 'x', coord: y, min: -440, max: 440, halfWidth: y === 0 ? 11.0 : STREET_HALF_WIDTH });
+    CITY_STREETS.push({ axis: 'x', coord: y, min: -460, max: 460, halfWidth: y === 0 ? 11.5 : STREET_HALF_WIDTH });
   }
   for (const x of AVENUE_COORDS) {
-    CITY_STREETS.push({ axis: 'y', coord: x, min: -440, max: 440, halfWidth: x === 0 ? 11.0 : STREET_HALF_WIDTH });
+    CITY_STREETS.push({ axis: 'y', coord: x, min: -460, max: 460, halfWidth: x === 0 ? 11.5 : STREET_HALF_WIDTH });
   }
+  // Horizon International Airport Runway (South-West Drag Strip at Y = -420, X = -440..+240)
+  CITY_STREETS.push({ axis: 'x', coord: -420, min: -440, max: 240, halfWidth: 16.0, isRunway: true });
 
-  // City-Street Race Routes (placed strictly along actual city avenues & intersections!)
   const RACE_ROUTES = {
     circuit: [
       [0, 0, 0], [160, 0, 0], [320, 0, 0], [320, 160, 0], [320, 320, 0],
@@ -122,21 +123,75 @@
     timetrial: [
       [0, -320, 0], [320, -320, 0], [320, 0, 0], [320, 320, 0], [0, 320, 0], [-320, 320, 0], [-320, 0, 0], [-320, -320, 0]
     ],
+    drag: [
+      [-400, -420, 0], [-200, -420, 0], [0, -420, 0], [210, -420, 0]
+    ],
     freeroam: [
       [0, 0, 0], [160, 0, 0], [160, 160, 0], [0, 160, 0]
     ]
   };
 
-  // City Districts / Regions for World Map
+  // GTA-Style Districts & Fast-Travel Landmarks
   const WORLD_REGIONS = [
-    { id: 'downtown', name: 'Downtown Financial District', type: 'Street GP Start', pos: [0, 0, 0], mode: 'circuit', desc: 'Skyscraper core & 4-lane Horizon Blvd' },
-    { id: 'midtown', name: 'Midtown Crossings', type: 'Avenue Sprint', pos: [-320, 0, 0], mode: 'sprint', desc: 'High-speed west-to-east boulevard sprint' },
-    { id: 'docks', name: 'Harbor & Drift District', type: 'Drift Challenge', pos: [-320, -160, 0], mode: 'drift', desc: 'Technical 90-degree warehouse street corners' },
-    { id: 'waterfront', name: 'Bayfront Expressway', type: 'Time Trial', pos: [320, 160, 0], mode: 'timetrial', desc: 'Fast perimeter highway hotlap' },
-    { id: 'park', name: 'Central Horizon Park', type: 'Open World Free Roam', pos: [160, 160, 0], mode: 'freeroam', desc: 'Free drive through traffic & dynamic weather' }
+    { id: 'downtown', name: 'Downtown Los Apex', type: 'Street GP Hub', pos: [0, 0, 0], mode: 'circuit', desc: 'Skyscraper core, neon billboards & 4-lane Horizon Blvd' },
+    { id: 'airport', name: 'Horizon Int. Airport', type: 'Drag Strip (800m)', pos: [-400, -420, 0], mode: 'drag', desc: 'Top-speed runway trap & 1/2-mile drag racing' },
+    { id: 'docks', name: 'Terminal Drift Docks', type: 'Harbor Drift Zone', pos: [-320, -160, 0], mode: 'drift', desc: 'Industrial street hairpins for big drift combos' },
+    { id: 'bayfront', name: 'Vespucci Bayfront', type: 'Coastal Ocean Hwy', pos: [320, 160, 0], mode: 'timetrial', desc: 'Oceanfront boulevard overlooking the bay' },
+    { id: 'vinewood', name: 'Vinewood Midtown', type: 'Boulevard Sprint', pos: [-320, 0, 0], mode: 'sprint', desc: 'West-to-East express sprint into Downtown' },
+    { id: 'park', name: 'Central Horizon Park', type: 'Open World Free Roam', pos: [160, 160, 0], mode: 'freeroam', desc: 'Free drive anywhere, traffic & missions' }
   ];
 
-  // City Blocks & Procedural Architectural Buildings (16 city quadrants between the 5x5 avenues)
+  // GTA-Style Missions with Cash & XP Rewards
+  const MISSIONS = [
+    {
+      id: 'courier_rush',
+      title: 'Midnight Syndicate Courier',
+      type: 'CHECKPOINT RUSH',
+      timeLimit: 75,
+      rewardCredits: 35000,
+      rewardXp: 450,
+      desc: 'Hit all 4 downtown drop points before the 75s timer expires.',
+      startPos: [0, 0, 0],
+      targets: [[160, 0, 0], [320, 160, 0], [160, 320, 0], [-160, 160, 0]]
+    },
+    {
+      id: 'speed_trap',
+      title: 'Airport Runway Speed Trap',
+      type: 'SPEED CAMERA',
+      timeLimit: 35,
+      targetSpeedKmh: 260,
+      rewardCredits: 45000,
+      rewardXp: 600,
+      desc: 'Blast down Horizon Airport Runway and hit 260+ km/h before the end beacon.',
+      startPos: [-400, -420, 0],
+      targets: [[200, -420, 0]]
+    },
+    {
+      id: 'drift_king',
+      title: 'Harbor Drift Takeover',
+      type: 'DRIFT SCORE',
+      timeLimit: 60,
+      targetDriftScore: 1800,
+      rewardCredits: 40000,
+      rewardXp: 520,
+      desc: 'Use handbrake & throttle at Harbor Docks to score 1,800 drift points in 60s.',
+      startPos: [-320, -160, 0],
+      targets: [[-320, 0, 0]]
+    },
+    {
+      id: 'vip_escort',
+      title: 'VIP Clean Delivery',
+      type: 'PRECISION DRIVE',
+      timeLimit: 80,
+      minIntegrity: 0.85,
+      rewardCredits: 30000,
+      rewardXp: 400,
+      desc: 'Deliver the hypercar from Midtown to Vespucci Bayfront with >85% integrity.',
+      startPos: [-320, 0, 0],
+      targets: [[320, 160, 0]]
+    }
+  ];
+
   const CITY_BLOCKS = [];
   for (let bx = 0; bx < AVENUE_COORDS.length - 1; bx++) {
     for (let by = 0; by < AVENUE_COORDS.length - 1; by++) {
@@ -149,16 +204,15 @@
       const isPark = (bx === 2 && by === 2) || (bx === 0 && by === 2);
       const buildings = [];
       if (!isPark) {
-        // 4 realistic multi-tier architectural buildings per block
         const offsets = [[-w * 0.24, -d * 0.24], [w * 0.24, -d * 0.24], [-w * 0.24, d * 0.24], [w * 0.24, d * 0.24]];
         offsets.forEach((off, k) => {
           const seed = (bx * 17 + by * 31 + k * 13) % 100;
           const distFromCenter = Math.hypot(cx + off[0], cy + off[1]);
-          const heightScale = distFromCenter < 220 ? 1.55 : 0.95;
-          const h = (26 + (seed % 55)) * heightScale;
+          const heightScale = distFromCenter < 220 ? 1.65 : 0.95;
+          const h = (26 + (seed % 58)) * heightScale;
           const bw = 36 + (seed % 16);
           const bd = 36 + ((seed * 3) % 16);
-          const style = seed % 3; // 0=Glass Tower, 1=Stone/Brick Midrise, 2=Modern Stepped Skyscraper
+          const style = seed % 3;
           buildings.push({ x: cx + off[0], y: cy + off[1], w: bw, d: bd, h, style, seed });
         });
       }
@@ -167,14 +221,14 @@
   }
 
   const WEATHER_PRESETS = {
-    Clear: { grip: 1.00, wetness: 0.0, fog: 0.00055, rain: 0, snow: 0 },
-    LightRain: { grip: 0.80, wetness: 0.70, fog: 0.0014, rain: 150, snow: 0 },
-    Thunderstorm: { grip: 0.66, wetness: 0.95, fog: 0.0022, rain: 280, snow: 0 },
-    Snow: { grip: 0.52, wetness: 0.35, fog: 0.0020, rain: 0, snow: 220 },
-    Fog: { grip: 0.90, wetness: 0.25, fog: 0.0044, rain: 0, snow: 0 }
+    Clear: { grip: 1.00, wetness: 0.0, fog: 0.00050, rain: 0, snow: 0 },
+    LightRain: { grip: 0.80, wetness: 0.72, fog: 0.0013, rain: 150, snow: 0 },
+    Thunderstorm: { grip: 0.66, wetness: 0.96, fog: 0.0021, rain: 280, snow: 0 },
+    Snow: { grip: 0.52, wetness: 0.35, fog: 0.0019, rain: 0, snow: 220 },
+    Fog: { grip: 0.90, wetness: 0.25, fog: 0.0042, rain: 0, snow: 0 }
   };
 
-  // ---- Smooth-Normal Curved Automotive Mesh Generator ----
+  // ---- Smooth-Normal Automotive Mesh Generator ----
   function computeSmoothNormals(verts, tris) {
     const n = new Float32Array(verts.length);
     for (let i = 0; i < tris.length; i += 3) {
@@ -195,7 +249,6 @@
   }
 
   function buildSmoothLoftedSection(section, stations) {
-    // Smooth 10-point rounded cross-section per station with averaged vertex normals
     const verts = [], tris = [];
     const ringOf = s => [
       [s.x, -s.wLow, s.zBot],
@@ -220,31 +273,15 @@
         tris.push(a, b, c, a, c, d);
       }
     }
-    // Front & rear fan caps
-    const fCenterIdx = verts.length / 3;
-    const fS = stations[0];
+    const fCenterIdx = verts.length / 3, fS = stations[0];
     verts.push(fS.x + 0.04, 0, (fS.zBot + fS.zTop) * 0.5);
     for (let k = 0; k < ptsPerRing; k++) tris.push(fCenterIdx, (k + 1) % ptsPerRing, k);
 
-    const bCenterIdx = verts.length / 3;
-    const bS = stations[stations.length - 1];
-    const bOff = (rings.length - 1) * ptsPerRing;
+    const bCenterIdx = verts.length / 3, bS = stations[stations.length - 1], bOff = (rings.length - 1) * ptsPerRing;
     verts.push(bS.x - 0.03, 0, (bS.zBot + bS.zTop) * 0.5);
     for (let k = 0; k < ptsPerRing; k++) tris.push(bCenterIdx, bOff + k, bOff + ((k + 1) % ptsPerRing));
 
     return { section, verts, norms: computeSmoothNormals(verts, tris), tris };
-  }
-
-  function pushQuadSmooth(verts, norms, tris, p0, p1, p2, p3) {
-    const ux = p1[0]-p0[0], uy = p1[1]-p0[1], uz = p1[2]-p0[2];
-    const vx = p3[0]-p0[0], vy = p3[1]-p0[1], vz = p3[2]-p0[2];
-    let nx = uy*vz - uz*vy, ny = uz*vx - ux*vz, nz = ux*vy - uy*vx;
-    const len = Math.hypot(nx, ny, nz) || 1;
-    nx /= len; ny /= len; nz /= len;
-    const b = verts.length / 3;
-    verts.push(...p0, ...p1, ...p2, ...p3);
-    for (let i = 0; i < 4; i++) norms.push(nx, ny, nz);
-    tris.push(b, b+1, b+2, b, b+2, b+3);
   }
 
   function addBox(verts, norms, tris, cx, cy, cz, hx, hy, hz) {
@@ -297,7 +334,6 @@
     const body = mkSec(0);
     const wide = prof.bodyKit === 2 ? 1.07 : 1.0;
     const noseDrop = car.noseSlope * 0.17;
-    // 10-station sculpted automotive body with fender arches and tapered nose/tail
     buildLoftedHull(body.verts, body.norms, body.tris, [
       { x:  hl * 1.03, wLow: hw * 0.72 * wide, wMid: hw * 0.80 * wide, wTop: hw * 0.62, zBot: zBase + 0.04, zMid: zBase + h * (0.22 - noseDrop), zTop: zBase + h * (0.28 - noseDrop) },
       { x:  hl * 0.84, wLow: hw * 0.88 * wide, wMid: hw * 0.96 * wide, wTop: hw * 0.78, zBot: zBase + 0.04, zMid: zBase + h * 0.39, zTop: zBase + h * 0.45 },
@@ -308,7 +344,6 @@
       { x: -hl * 0.82, wLow: hw * 0.92 * wide, wMid: hw * 0.97 * wide, wTop: hw * 0.81, zBot: zBase + 0.07, zMid: zBase + h * 0.52, zTop: zBase + h * 0.57 },
       { x: -hl * 1.02, wLow: hw * 0.80 * wide, wMid: hw * 0.86 * wide, wTop: hw * 0.74, zBot: zBase + 0.13, zMid: zBase + h * 0.46, zTop: zBase + h * 0.51 }
     ]);
-    // Sleek sculpted roofline
     buildLoftedHull(body.verts, body.norms, body.tris, [
       { x:  hl * 0.30, wLow: hw * 0.77, wMid: hw * 0.73, wTop: hw * 0.66, zBot: zBase + h * 0.53, zMid: zBase + h * 0.64 * car.cabinScale, zTop: zBase + h * 0.70 * car.cabinScale },
       { x:  hl * 0.04, wLow: hw * 0.75, wMid: hw * 0.69, wTop: hw * 0.58, zBot: zBase + h * 0.55, zMid: zBase + h * 0.87 * car.cabinScale, zTop: zBase + h * 0.93 * car.cabinScale },
@@ -319,7 +354,6 @@
     addBox(body.verts, body.norms, body.tris, hl * 0.22,  hw * 0.94, zBase + h * 0.58, 0.08, 0.12, 0.045);
     sections.push(body);
 
-    // Swept Glass Greenhouse
     const glass = mkSec(1);
     buildLoftedHull(glass.verts, glass.norms, glass.tris, [
       { x:  hl * 0.44, wLow: hw * 0.76, wMid: hw * 0.72, wTop: hw * 0.65, zBot: zBase + h * 0.52, zMid: zBase + h * 0.60 * car.cabinScale, zTop: zBase + h * 0.64 * car.cabinScale },
@@ -342,7 +376,6 @@
     }
     sections.push(seats);
 
-    // Carbon Front Grille, Splitter, Side Skirts & Rear Diffuser
     const kit = mkSec(5);
     addBox(kit.verts, kit.norms, kit.tris, hl * 1.02, 0, zBase + h * 0.16, 0.04, hw * 0.54, 0.08);
     if (prof.bodyKit > 0) {
@@ -432,7 +465,7 @@
     };
   }
 
-  // ---- Profiles, Rivals & Civilian City Traffic ----
+  // ---- Profiles, Rivals, Civilian Traffic & Player Progression ----
   const profiles = {};
   CATALOG.forEach(c => {
     profiles[c.id] = {
@@ -453,7 +486,6 @@
     { name: 'Apex_Shadow', car: 'Kurogane RS', wpIdx: 5, pos: [260, 320, 0], yawDeg: 180, speedMs: 27, spin: 0, lap: 1, color: [0.18, 0.88, 0.52, 1] }
   ];
 
-  // 20 Civilian Traffic Cars cruising city lanes at realistic speeds (45-65 km/h)
   const TRAFFIC_COLORS = [
     [0.78, 0.80, 0.84, 1], [0.16, 0.20, 0.28, 1], [0.58, 0.14, 0.16, 1],
     [0.20, 0.34, 0.48, 1], [0.85, 0.85, 0.88, 1], [0.28, 0.30, 0.34, 1]
@@ -463,26 +495,28 @@
     const axis = i % 2 === 0 ? 'x' : 'y';
     const laneCoord = AVENUE_COORDS[i % AVENUE_COORDS.length];
     const dir = (i % 4 < 2) ? 1 : -1;
-    const laneOffset = dir * 4.2; // Right-hand lane offset
+    const laneOffset = dir * 4.2;
     const prog = -380 + ((i * 73) % 760);
     trafficCars.push({
       axis, laneCoord, dir, laneOffset, prog,
       pos: axis === 'x' ? [prog, laneCoord - laneOffset, 0.04] : [laneCoord + laneOffset, prog, 0.04],
       yawDeg: axis === 'x' ? (dir > 0 ? 0 : 180) : (dir > 0 ? 90 : -90),
       speedMs: 12.5 + (i % 5) * 1.4,
-      spin: 0,
-      braking: false,
-      color: TRAFFIC_COLORS[i % TRAFFIC_COLORS.length]
+      spin: 0, braking: false, color: TRAFFIC_COLORS[i % TRAFFIC_COLORS.length]
     });
   }
 
   const sim = {
     screen: 'drive',
-    raceMode: 'circuit',
+    raceMode: 'freeroam',
     weather: 'Clear',
     timeOfDay: 15.5,
     gpsTarget: null,
     credits: 350000,
+    xp: 0,
+    level: 1,
+    wins: 0,
+    missionsDone: 0,
     selectedId: 'supercar_apex_v10',
     compareId: 'hypercar_valkyrie_x1',
     meshVersion: 1,
@@ -504,25 +538,66 @@
       headLow: false, headHigh: false, leftInd: false, rightInd: false, hazards: false, blinkTimer: 0, blinkOn: false,
       integrity: 1.0, offRoad: false
     },
-    race: { lap: 1, totalLaps: 3, nextCp: 1, lapTime: 0, bestTime: 0, totalTime: 0, driftTarget: 2500 }
+    race: { lap: 1, totalLaps: 3, nextCp: 1, lapTime: 0, bestTime: 0, totalTime: 0, driftTarget: 2500 },
+    activeMission: null,
+    missionTimeLeft: 0,
+    missionTargetIdx: 0,
+    missionStartDrift: 0,
+    lastReward: null
   };
+
+  // Load saved career progress (credits, owned cars, XP, level) from localStorage
+  function saveCareer() {
+    try {
+      localStorage.setItem('apex_horizon_save_v1', JSON.stringify({
+        credits: sim.credits, xp: sim.xp, level: sim.level, wins: sim.wins, missionsDone: sim.missionsDone,
+        owned: CATALOG.filter(c => c.owned).map(c => c.id), profiles
+      }));
+    } catch (_) {}
+  }
+  function loadCareer() {
+    try {
+      const raw = localStorage.getItem('apex_horizon_save_v1');
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (typeof d.credits === 'number') sim.credits = d.credits;
+      if (typeof d.xp === 'number') sim.xp = d.xp;
+      if (typeof d.level === 'number') sim.level = d.level;
+      if (typeof d.wins === 'number') sim.wins = d.wins;
+      if (typeof d.missionsDone === 'number') sim.missionsDone = d.missionsDone;
+      if (Array.isArray(d.owned)) CATALOG.forEach(c => { if (d.owned.includes(c.id)) c.owned = true; });
+      if (d.profiles) Object.keys(d.profiles).forEach(k => { if (profiles[k]) Object.assign(profiles[k], d.profiles[k]); });
+    } catch (_) {}
+  }
+  loadCareer();
+
+  function awardMatchReward(title, creditsEarned, xpEarned, breakdown) {
+    sim.credits += creditsEarned;
+    sim.xp += xpEarned;
+    while (sim.xp >= sim.level * 500) {
+      sim.xp -= sim.level * 500;
+      sim.level += 1;
+    }
+    sim.lastReward = { id: Date.now(), title, credits: creditsEarned, xp: xpEarned, breakdown };
+    saveCareer();
+  }
 
   function getActiveRoute() {
     return RACE_ROUTES[sim.raceMode] || RACE_ROUTES.circuit;
   }
 
-  function resetTrackCar(spawnPos) {
+  function resetTrackCar(spawnPos, yawOverride) {
     const route = getActiveRoute();
     const p0 = spawnPos || route[0];
     const p1 = route[1] || [p0[0] + 50, p0[1], 0];
-    const yaw = spawnPos ? 0 : Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) * RAD;
+    const yaw = typeof yawOverride === 'number' ? yawOverride : (spawnPos ? 0 : Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) * RAD);
     Object.assign(sim.car, {
       pos: [p0[0], p0[1], 0.04], yawDeg: yaw, pitchDeg: 0, rollDeg: 0, vx: 0, vy: 0, yawRate: 0,
       speedMs: 0, rpm: 950, gear: 1, turboBar: 0, nitro: 1.0, nitroActive: false,
       driftAngle: 0, drifting: false, driftScore: 0, steerSmoothed: 0, integrity: 1.0, offRoad: false
     });
     sim.race = {
-      lap: 1, totalLaps: sim.raceMode === 'sprint' ? 1 : 3, nextCp: 1 % route.length,
+      lap: 1, totalLaps: (sim.raceMode === 'sprint' || sim.raceMode === 'drag') ? 1 : 3, nextCp: 1 % route.length,
       lapTime: 0, bestTime: 0, totalTime: 0, driftTarget: 2500
     };
     sim.camPos = [p0[0] - Math.cos(yaw * DEG) * 5.6, p0[1] - Math.sin(yaw * DEG) * 5.6, 2.0];
@@ -531,8 +606,8 @@
 
   function isPointOnCityRoad(x, y) {
     for (const s of CITY_STREETS) {
-      if (s.axis === 'x' && Math.abs(y - s.coord) <= s.halfWidth) return true;
-      if (s.axis === 'y' && Math.abs(x - s.coord) <= s.halfWidth) return true;
+      if (s.axis === 'x' && Math.abs(y - s.coord) <= s.halfWidth && x >= s.min && x <= s.max) return true;
+      if (s.axis === 'y' && Math.abs(x - s.coord) <= s.halfWidth && y >= s.min && y <= s.max) return true;
     }
     return false;
   }
@@ -582,7 +657,6 @@
     const speed = Math.hypot(vFwd, vLat);
     sim.car.speedMs = speed;
 
-    // Realistic planted street steering sensitivity (smooth ramp, strong high-speed stability)
     const speedNorm = clamp(speed / 78, 0, 1);
     const speedSteerClamp = lerp(1.0, 0.24, Math.pow(speedNorm, 0.85));
     const targetSteer = rawSteer * speedSteerClamp;
@@ -601,22 +675,18 @@
     const maxSpeedMs = stats.topSpeed / 3.6;
     const accelForce = (stats.hp * 745.7) / Math.max(9, speed + 9) / c.weight;
     let ax = 0;
-    if (thr > 0.05) {
-      ax += clamp(accelForce * thr * (canNitro ? 1.38 : 1.0) * (0.60 + 0.40 * surfaceGrip), 0, 17.5) * (1 - clamp(speed / maxSpeedMs, 0, 0.98));
-    }
+    if (thr > 0.05) ax += clamp(accelForce * thr * (canNitro ? 1.38 : 1.0) * (0.60 + 0.40 * surfaceGrip), 0, 17.5) * (1 - clamp(speed / maxSpeedMs, 0, 0.98));
     if (brk > 0.05) ax -= brk * (vFwd > 0.8 ? (12.8 + p.brakeStage * 1.4) * surfaceGrip : 6.8);
     if (hb && speed > 0.5) ax -= 5.8;
     ax -= vFwd * (onRoad ? 0.035 : 0.11 + 0.00055 * speed);
     vFwd = clamp(vFwd + ax * dt, -18, maxSpeedMs);
 
-    // Realistic lateral tire grip: high road adhesion unless handbrake or Drift Compound
     const steerAngleRad = sim.car.steerSmoothed * c.maxSteerDeg * DEG;
     const targetYawRate = (speed > 0.5) ? (vFwd / c.wheelbase) * Math.tan(steerAngleRad) * (hb ? 1.25 : 0.88) : 0;
     const tireGripScale = (p.tire === 4 ? 0.72 : (p.tire === 3 ? 1.25 : 1.0)) * (c.grip / 1.25) * surfaceGrip;
     sim.car.yawRate = lerp(sim.car.yawRate, targetYawRate, clamp(dt * (hb ? 9.5 : 11.5), 0, 1));
     sim.car.yawDeg = normAngle(sim.car.yawDeg + sim.car.yawRate * RAD * dt);
 
-    // High lateral damping (~10.5/s) eliminates unintentional ice-skating/drift!
     const slipBuild = hb ? 0.44 : (p.tire === 4 ? 0.16 : 0.07);
     vLat += (-vFwd * sim.car.yawRate * slipBuild) * dt;
     const latDamp = hb ? 2.4 : (10.5 * tireGripScale * (sim.tcsOn ? 1.15 : 0.95));
@@ -629,7 +699,6 @@
     sim.car.pos[1] = clamp(sim.car.pos[1] + sim.car.vy * dt, -CITY_LIMIT, CITY_LIMIT);
     sim.car.pos[2] = 0.04;
 
-    // Building collisions (solid architectural blocks!)
     for (const blk of CITY_BLOCKS) {
       if (blk.isPark) continue;
       for (const b of blk.buildings) {
@@ -637,13 +706,8 @@
         const dx = sim.car.pos[0] - b.x, dy = sim.car.pos[1] - b.y;
         if (Math.abs(dx) < hx && Math.abs(dy) < hy) {
           const ox = hx - Math.abs(dx), oy = hy - Math.abs(dy);
-          if (ox < oy) {
-            sim.car.pos[0] += dx > 0 ? ox : -ox;
-            sim.car.vx *= -0.35;
-          } else {
-            sim.car.pos[1] += dy > 0 ? oy : -oy;
-            sim.car.vy *= -0.35;
-          }
+          if (ox < oy) { sim.car.pos[0] += dx > 0 ? ox : -ox; sim.car.vx *= -0.35; }
+          else { sim.car.pos[1] += dy > 0 ? oy : -oy; sim.car.vy *= -0.35; }
           if (speed > 6) sim.car.integrity = Math.max(0.15, sim.car.integrity - 0.05);
         }
       }
@@ -651,7 +715,6 @@
 
     sim.car.pitchDeg = lerp(sim.car.pitchDeg, clamp(-ax * 0.20, -3.5, 3.5), dt * 10);
     sim.car.rollDeg = lerp(sim.car.rollDeg, clamp(vFwd * sim.car.yawRate * 0.22, -4.5, 4.5), dt * 10);
-
     sim.car.driftAngle = speed > 3 ? Math.atan2(vLat, Math.abs(vFwd) + 0.5) * RAD : 0;
     sim.car.drifting = Math.abs(sim.car.driftAngle) > 12.0 && speed > 8.5;
     if (sim.car.drifting) sim.car.driftScore += Math.abs(sim.car.driftAngle) * speed * 0.12 * dt;
@@ -676,21 +739,81 @@
 
     for (let w = 0; w < 4; w++) sim.car.wheelSpin[w] = (sim.car.wheelSpin[w] + (vFwd / c.tireR) * dt) % (2 * Math.PI);
 
-    // City Route Checkpoints
+    // Clear GPS if reached
+    if (sim.gpsTarget && Math.hypot(sim.car.pos[0] - sim.gpsTarget[0], sim.car.pos[1] - sim.gpsTarget[1]) < 18) {
+      sim.gpsTarget = null;
+    }
+
+    // Active Mission Logic + Rewards
+    if (sim.activeMission) {
+      const m = sim.activeMission;
+      sim.missionTimeLeft = Math.max(0, sim.missionTimeLeft - dt);
+      const curTarget = m.targets[sim.missionTargetIdx];
+      const distT = curTarget ? Math.hypot(sim.car.pos[0] - curTarget[0], sim.car.pos[1] - curTarget[1]) : 999;
+
+      if (m.id === 'drift_king') {
+        const gained = sim.car.driftScore - sim.missionStartDrift;
+        if (gained >= m.targetDriftScore) {
+          sim.missionsDone += 1;
+          awardMatchReward(`MISSION PASSED: ${m.title}`, m.rewardCredits, m.rewardXp, `Drift Target ${m.targetDriftScore} Reached!`);
+          sim.activeMission = null;
+        }
+      } else if (m.id === 'speed_trap') {
+        if (speed * 3.6 >= m.targetSpeedKmh && distT < 90) {
+          sim.missionsDone += 1;
+          awardMatchReward(`MISSION PASSED: ${m.title}`, m.rewardCredits, m.rewardXp, `Speed Trap ${Math.round(speed*3.6)} km/h!`);
+          sim.activeMission = null;
+        }
+      } else if (distT <= 20) {
+        sim.missionTargetIdx += 1;
+        if (sim.missionTargetIdx >= m.targets.length) {
+          if (m.minIntegrity && sim.car.integrity < m.minIntegrity) {
+            awardMatchReward('MISSION FAILED', 0, 50, 'Vehicle damaged below 85% integrity');
+          } else {
+            const timeBonus = Math.round(sim.missionTimeLeft * 200);
+            sim.missionsDone += 1;
+            awardMatchReward(`MISSION PASSED: ${m.title}`, m.rewardCredits + timeBonus, m.rewardXp, `Base $${m.rewardCredits.toLocaleString()} + Time Bonus $${timeBonus.toLocaleString()}`);
+          }
+          sim.activeMission = null;
+        }
+      }
+
+      if (sim.activeMission && sim.missionTimeLeft <= 0) {
+        awardMatchReward('MISSION FAILED', 0, 40, 'Time expired — try a faster build or nitro!');
+        sim.activeMission = null;
+      }
+    }
+
+    // Race Mode Checkpoint & Match Completion Rewards
     const route = getActiveRoute();
     sim.race.lapTime += dt;
     sim.race.totalTime += dt;
     const cp = route[sim.race.nextCp % route.length];
-    if (Math.hypot(sim.car.pos[0] - cp[0], sim.car.pos[1] - cp[1]) <= 18.0) {
+    if (!sim.activeMission && sim.raceMode !== 'freeroam' && Math.hypot(sim.car.pos[0] - cp[0], sim.car.pos[1] - cp[1]) <= 18.5) {
       if (sim.race.nextCp === 0) {
         if (sim.race.bestTime === 0 || sim.race.lapTime < sim.race.bestTime) sim.race.bestTime = sim.race.lapTime;
         sim.race.lapTime = 0;
-        sim.race.lap = Math.min(sim.race.totalLaps, sim.race.lap + 1);
+        if (sim.race.lap >= sim.race.totalLaps) {
+          // Match Finished -> Award Race Prize!
+          const basePrize = sim.raceMode === 'circuit' ? 50000 : (sim.raceMode === 'sprint' ? 35000 : (sim.raceMode === 'drag' ? 28000 : 30000));
+          const driftBonus = Math.round(sim.car.driftScore * 3);
+          const cleanBonus = sim.car.integrity > 0.9 ? 8000 : 0;
+          sim.wins += 1;
+          awardMatchReward(`1ST PLACE — ${sim.raceMode.toUpperCase()} WIN!`, basePrize + driftBonus + cleanBonus, 500, `Prize $${basePrize.toLocaleString()} + Clean $${cleanBonus.toLocaleString()} + Drift $${driftBonus.toLocaleString()}`);
+          sim.race.lap = 1;
+        } else {
+          sim.race.lap += 1;
+        }
+      } else if ((sim.raceMode === 'sprint' || sim.raceMode === 'drag') && sim.race.nextCp === route.length - 1) {
+        const basePrize = sim.raceMode === 'drag' ? 28000 : 35000;
+        sim.wins += 1;
+        awardMatchReward(`1ST PLACE — ${sim.raceMode.toUpperCase()} FINISH!`, basePrize, 380, `Time ${fmtTime(sim.race.totalTime)} · Prize $${basePrize.toLocaleString()}`);
+        resetTrackCar();
+        return;
       }
       sim.race.nextCp = (sim.race.nextCp + 1) % route.length;
     }
 
-    // Update 5 Racing Rivals along the active City Route
     for (const ai of aiRivals) {
       const tgt = route[ai.wpIdx % route.length];
       const adx = tgt[0] - ai.pos[0], ady = tgt[1] - ai.pos[1];
@@ -706,7 +829,6 @@
       ai.spin = (ai.spin + (spd / 0.35) * dt) % (2 * Math.PI);
     }
 
-    // Update 20 Civilian City Traffic Cars + player collision check
     for (const tc of trafficCars) {
       const distToPlayer = Math.hypot(tc.pos[0] - sim.car.pos[0], tc.pos[1] - sim.car.pos[1]);
       tc.braking = distToPlayer < 16.0;
@@ -718,7 +840,6 @@
       tc.pos[1] = tc.axis === 'x' ? (tc.laneCoord - tc.laneOffset) : tc.prog;
       tc.spin = (tc.spin + (curSpd / 0.34) * dt) % (2 * Math.PI);
 
-      // Traffic collision impulse
       if (distToPlayer < 2.6) {
         const nx = (sim.car.pos[0] - tc.pos[0]) / Math.max(0.1, distToPlayer);
         const ny = (sim.car.pos[1] - tc.pos[1]) / Math.max(0.1, distToPlayer);
@@ -730,7 +851,6 @@
       }
     }
 
-    // Camera
     const carQ = quatFromYawPitchRoll(sim.car.pitchDeg, sim.car.yawDeg, sim.car.rollDeg);
     if (sim.camMode === 0) {
       const distBack = 5.4 + speedNorm * 0.95 + (canNitro ? 0.45 : 0);
@@ -798,7 +918,8 @@
     ][p.finish] || { met: 0.74, rough: 0.13 };
 
     const route = getActiveRoute();
-    const cp = route[sim.race.nextCp % route.length];
+    const mTarget = sim.activeMission ? sim.activeMission.targets[sim.missionTargetIdx] : null;
+    const cp = mTarget || route[sim.race.nextCp % route.length];
     const targetPt = sim.gpsTarget || cp;
     const cpDist = Math.hypot(targetPt[0] - sim.car.pos[0], targetPt[1] - sim.car.pos[1]);
     const prog = clamp(((sim.race.lap - 1) * route.length + sim.race.nextCp) / (sim.race.totalLaps * route.length), 0, 1);
@@ -817,6 +938,15 @@
     return {
       screen: sim.screen, raceMode: sim.raceMode, weather: sim.weather, weatherProps: wInfo,
       timeOfDay: sim.timeOfDay, gpsTarget: sim.gpsTarget, meshVersion: sim.meshVersion,
+      profileCareer: { credits: sim.credits, xp: sim.xp, nextLevelXp: sim.level * 500, level: sim.level, wins: sim.wins, missionsDone: sim.missionsDone },
+      mission: sim.activeMission ? {
+        title: sim.activeMission.title, type: sim.activeMission.type, desc: sim.activeMission.desc,
+        timeLeft: sim.missionTimeLeft, step: sim.missionTargetIdx + 1, totalSteps: sim.activeMission.targets.length,
+        driftGained: Math.round(sim.car.driftScore - sim.missionStartDrift),
+        driftGoal: sim.activeMission.targetDriftScore || 0,
+        speedGoal: sim.activeMission.targetSpeedKmh || 0
+      } : null,
+      lastReward: sim.lastReward,
       vehicle: {
         id: c.id, name: c.name, pos: sim.car.pos, rot: carQ,
         speedKmh, rpm: sim.car.rpm, redline: c.redline, gear: sim.car.gear,
@@ -849,12 +979,12 @@
         gear: sim.car.gear === -1 ? 'R' : (sim.car.gear === 0 ? 'N' : String(sim.car.gear)),
         trans: sim.car.manualMode ? 'MANUAL' : 'AUTO',
         nitro: sim.car.nitro,
-        posText: sim.raceMode === 'drift' ? `${Math.round(sim.car.driftScore)} PTS` : (sim.raceMode === 'freeroam' ? 'FREE ROAM' : '1st / 6'),
-        lapText: sim.raceMode === 'drift' ? `TARGET ${sim.race.driftTarget}` : (sim.raceMode === 'freeroam' ? 'CITY OPEN WORLD' : `LAP ${sim.race.lap} / ${sim.race.totalLaps}`),
+        posText: sim.activeMission ? 'MISSION' : (sim.raceMode === 'drift' ? `${Math.round(sim.car.driftScore)} PTS` : (sim.raceMode === 'freeroam' ? 'FREE ROAM' : '1st / 6')),
+        lapText: sim.activeMission ? `${sim.missionTimeLeft.toFixed(1)}s LEFT` : (sim.raceMode === 'drift' ? `TARGET ${sim.race.driftTarget}` : (sim.raceMode === 'freeroam' ? 'LOS APEX CITY' : `LAP ${sim.race.lap} / ${sim.race.totalLaps}`)),
         lapTime: fmtTime(sim.race.lapTime),
         bestTime: sim.race.bestTime > 0 ? fmtTime(sim.race.bestTime) : '--:--.---',
         totalTime: fmtTime(sim.race.totalTime),
-        cpText: sim.gpsTarget ? 'GPS WAYPOINT' : `CP ${sim.race.nextCp + 1} / ${route.length}`,
+        cpText: sim.activeMission ? `OBJ ${sim.missionTargetIdx+1}/${sim.activeMission.targets.length}` : (sim.gpsTarget ? 'GPS WAYPOINT' : `CP ${sim.race.nextCp + 1} / ${route.length}`),
         cpDist, cpBearing: 0, progress: prog, progressText: `${Math.round(prog * 100)}%`, nextCP: targetPt
       },
       audio: {
@@ -896,15 +1026,33 @@
     const p = profiles[c.id];
     if (a === 'switchScreen') { sim.screen = body.screen === 'garage' ? 'garage' : 'drive'; return { ok: true }; }
     if (a === 'setRaceMode') {
+      sim.activeMission = null;
       sim.raceMode = body.mode || 'circuit';
       sim.screen = 'drive';
       resetTrackCar(null);
       return { ok: true };
     }
+    if (a === 'startMission') {
+      const m = MISSIONS.find(x => x.id === body.missionId);
+      if (!m) return { ok: false };
+      sim.raceMode = 'freeroam';
+      sim.screen = 'drive';
+      sim.activeMission = m;
+      sim.missionTimeLeft = m.timeLimit;
+      sim.missionTargetIdx = 0;
+      sim.missionStartDrift = sim.car.driftScore;
+      sim.gpsTarget = m.targets[0];
+      const yaw = m.id === 'speed_trap' ? 0 : 0;
+      resetTrackCar(m.startPos, yaw);
+      return { ok: true };
+    }
+    if (a === 'abortMission') { sim.activeMission = null; sim.gpsTarget = null; return { ok: true }; }
+    if (a === 'dismissReward') { sim.lastReward = null; return { ok: true }; }
     if (a === 'setWeather') { if (WEATHER_PRESETS[body.weather]) sim.weather = body.weather; return { ok: true }; }
     if (a === 'setTimeOfDay') { sim.timeOfDay = clamp(Number(body.hour || 15.5), 0, 24); return { ok: true }; }
     if (a === 'setGps') { sim.gpsTarget = body.pos || null; return { ok: true }; }
     if (a === 'fastTravel') {
+      sim.activeMission = null;
       sim.screen = 'drive';
       if (body.mode) sim.raceMode = body.mode;
       resetTrackCar(body.pos || null);
@@ -931,19 +1079,19 @@
     }
     if (a === 'garageSelect') { sim.selectedId = body.vehicleId; sim.meshVersion++; return { ok: true }; }
     if (a === 'garageCompare') { sim.compareId = body.vehicleId; return { ok: true }; }
-    if (a === 'garageAddCredits') { sim.credits += 100000; return { ok: true }; }
+    if (a === 'garageAddCredits') { sim.credits += 100000; saveCareer(); return { ok: true }; }
     if (a === 'garageBuy') {
       if (c.owned) return { ok: false, msg: 'Already owned' };
       if (sim.credits < c.price) return { ok: false, msg: 'Insufficient credits' };
-      sim.credits -= c.price; c.owned = true; sim.meshVersion++; return { ok: true };
+      sim.credits -= c.price; c.owned = true; sim.meshVersion++; saveCareer(); return { ok: true };
     }
     if (a === 'garageOrbit') { sim.showroom.orbitYaw = (sim.showroom.orbitYaw + (body.dy || 0)) % 360; sim.showroom.orbitPitch = clamp(sim.showroom.orbitPitch + (body.dp || 0), 3, 65); return { ok: true }; }
     if (a === 'garageZoom') { sim.showroom.zoom = clamp(sim.showroom.zoom + (body.dz || 0), 2.8, 8.5); return { ok: true }; }
     if (a === 'garageTurntable') { sim.showroom.autoRotate = !!body.auto; return { ok: true }; }
     if (a === 'garageInterior') { sim.showroom.interior = !!body.enter; return { ok: true }; }
-    if (a === 'garagePaint') { p.paint = [body.r, body.g, body.b, 1.0]; p.finish = Math.round(body.finish || 0); return { ok: true }; }
-    if (a === 'garageNeon') { p.neon = !!body.enabled; p.neonColor = [body.r, body.g, body.b, 1.0]; sim.meshVersion++; return { ok: true }; }
-    if (a === 'garageTint') { p.tint = clamp(body.tint || 0, 0, 0.95); return { ok: true }; }
+    if (a === 'garagePaint') { p.paint = [body.r, body.g, body.b, 1.0]; p.finish = Math.round(body.finish || 0); saveCareer(); return { ok: true }; }
+    if (a === 'garageNeon') { p.neon = !!body.enabled; p.neonColor = [body.r, body.g, body.b, 1.0]; sim.meshVersion++; saveCareer(); return { ok: true }; }
+    if (a === 'garageTint') { p.tint = clamp(body.tint || 0, 0, 0.95); saveCareer(); return { ok: true }; }
     if (a === 'garagePart') {
       if (!c.owned) return { ok: false, msg: 'Buy vehicle first' };
       const v = Math.round(body.val || 0);
@@ -957,13 +1105,13 @@
       else if (body.kind === 'brake') p.brakeStage = v;
       else if (body.kind === 'trans') p.transStage = v;
       else if (body.kind === 'susp') p.suspStage = v;
-      sim.meshVersion++;
+      sim.meshVersion++; saveCareer();
       return { ok: true };
     }
     if (a === 'garageTune') {
       p.rideHeightMm = body.rideHeightMm || 0; p.camber = body.camber || -1.2;
       p.finalDrive = body.finalDrive || 1.0; p.brakeBias = body.brakeBias || 0.64; p.diffLock = body.diffLock || 0.5;
-      sim.meshVersion++;
+      sim.meshVersion++; saveCareer();
       return { ok: true };
     }
     return { ok: true };
@@ -975,11 +1123,8 @@
       if (path === '/api/world') {
         const route = getActiveRoute();
         return {
-          cityStreets: CITY_STREETS,
-          cityBlocks: CITY_BLOCKS,
-          raceRoutes: RACE_ROUTES,
-          centerline: route,
-          regions: WORLD_REGIONS,
+          cityStreets: CITY_STREETS, cityBlocks: CITY_BLOCKS, raceRoutes: RACE_ROUTES,
+          centerline: route, regions: WORLD_REGIONS, missions: MISSIONS,
           checkpoints: route.map((pos, index) => ({ index, pos })),
           catalog: CATALOG.map(c => ({ ...c, ...getStats(c.id) }))
         };
