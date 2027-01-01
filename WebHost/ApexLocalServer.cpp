@@ -955,6 +955,11 @@ void HandleClient(int ClientFd, FHostSimContext& Ctx, const std::string& WebDir)
         const std::string Js = ReadTextFile(WebDir + "/app.js");
         SendHttpResponse(ClientFd, Js.empty() ? 404 : 200, "application/javascript; charset=utf-8", Js);
     }
+    else if (Method == "GET" && Path == "/standalone-sim.js")
+    {
+        const std::string Js = ReadTextFile(WebDir + "/standalone-sim.js");
+        SendHttpResponse(ClientFd, Js.empty() ? 404 : 200, "application/javascript; charset=utf-8", Js);
+    }
     else if (Method == "GET" && Path == "/api/world")
     {
         SendHttpResponse(ClientFd, 200, "application/json", Ctx.BuildWorldJson());

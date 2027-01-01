@@ -1,6 +1,24 @@
 (() => {
   'use strict';
 
+  // Auto-detect C++ local server vs static Vercel hosting
+  let useStandaloneFallback = null;
+  async function apiJson(path, opts) {
+    if (useStandaloneFallback === true && window.ApexStandaloneSim) {
+      return window.ApexStandaloneSim.handle(path, opts);
+    }
+    try {
+      const res = await fetch(path, opts);
+      const ct = res.headers.get('content-type') || '';
+      if (res.ok && ct.includes('application/json')) {
+        useStandaloneFallback = false;
+        return await res.json();
+      }
+    } catch (_) {}
+    useStandaloneFallback = true;
+    return window.ApexStandaloneSim ? window.ApexStandaloneSim.handle(path, opts) : null;
+  }
+
   const canvas = document.getElementById('glCanvas');
   const gl = canvas.getContext('webgl2', { antialias: true });
   if (!gl) {
@@ -248,8 +266,7 @@
   }
 
   async function refreshVehicleMeshes(target, storeFn) {
-    const res = await fetch('/api/mesh?target=' + target);
-    const data = await res.json();
+    const data = await apiJson('/api/mesh?target=' + target);
     const compiled = {
       meta: data,
       chassis: data.chassisSections.map(uploadMesh),
@@ -441,12 +458,11 @@
   let currentScreen = 'drive';
 
   const postAction = async (payload) => {
-    const res = await fetch('/api/action', {
+    return await apiJson('/api/action', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    return res.json();
   };
 
   window.addEventListener('keydown', e => {
@@ -513,7 +529,7 @@
       if (gp.buttons[2] && gp.buttons[2].pressed) nitro = true;
     }
 
-    fetch('/api/input', {
+    apiJson('/api/input', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ throttle, brake, steer, handbrake, nitro, lookYaw, lookPitch })
@@ -730,8 +746,7 @@
   }
 
   async function loadWorld() {
-    const res = await fetch('/api/world');
-    worldData = await res.json();
+    worldData = await apiJson('/api/world');
     buildTrackMeshes(worldData);
 
     const list = document.getElementById('carList');
@@ -761,8 +776,7 @@
     if (stateFetchInFlight) return;
     stateFetchInFlight = true;
     try {
-      const res = await fetch('/api/state');
-      const s = await res.json();
+      const s = await apiJson('/api/state');
       latestState = s;
 
       if (s.meshVersion !== loadedMeshVersion) {

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "rm -rf public && mkdir -p public && cp -R WebHost/* public/",
+  "outputDirectory": "public",
+  "rewrites": [
+    { "source": "/((?!styles\\.css|app\\.js|standalone-sim\\.js).*)", "destination": "/index.html" }
+  ]
+}
