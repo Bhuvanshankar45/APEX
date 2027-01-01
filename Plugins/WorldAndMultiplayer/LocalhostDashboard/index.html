@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Apex Horizon — World &amp; 16-Player Dedicated Server</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0b0e14; color: #e5e9f0; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; background: #121722; border-bottom: 1px solid #1f2937; }
+    .brand { font-size: 18px; font-weight: 700; letter-spacing: 0.6px; color: #38bdf8; }
+    .badges { display: flex; gap: 10px; font-size: 12px; }
+    .badge { padding: 4px 10px; border-radius: 999px; background: #1e293b; border: 1px solid #334155; }
+    .badge.live { color: #4ade80; border-color: #166534; background: #052e16; }
+    main { display: grid; grid-template-columns: 1.5fr 1fr; gap: 14px; padding: 14px; flex: 1; overflow: hidden; }
+    .panel { background: #121722; border: 1px solid #1f2937; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; }
+    .panel-title { padding: 10px 14px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.7px; color: #94a3b8; border-bottom: 1px solid #1f2937; display: flex; justify-content: space-between; }
+    #trackCanvas { width: 100%; flex: 1; display: block; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; border-top: 1px solid #1f2937; background: #0f141e; }
+    button { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; padding: 6px 11px; border-radius: 6px; font-size: 12px; cursor: pointer; transition: 0.15s; }
+    button:hover { background: #2563eb; border-color: #3b82f6; }
+    button.warn:hover { background: #dc2626; border-color: #ef4444; }
+    .right-col { display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
+    .standings { flex: 1.2; overflow-y: auto; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 6px 10px; text-align: left; border-bottom: 1px solid #1e293b; }
+    th { color: #64748b; font-weight: 600; position: sticky; top: 0; background: #121722; }
+    .events { flex: 1; overflow-y: auto; padding: 8px 12px; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 11px; }
+    .ev { padding: 4px 0; border-bottom: 1px solid #1a202c; }
+    .ev-type { color: #38bdf8; font-weight: 600; }
+    .ev-anti { color: #f87171; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">APEX HORIZON // World &amp; 16-Player Dedicated Server</div>
+    <div class="badges">
+      <span class="badge live" id="statusBadge">LIVE 20Hz SERVER</span>
+      <span class="badge" id="weatherBadge">Weather: Clear (Grip 1.00)</span>
+      <span class="badge" id="timeBadge">Time: 17:48</span>
+      <span class="badge" id="phaseBadge">Phase: Racing</span>
+    </div>
+  </header>
+  <main>
+    <div class="panel">
+      <div class="panel-title">
+        <span>Open-World Circuit Telemetry &amp; Weather/Lighting</span>
+        <span id="timerLabel">0.0s</span>
+      </div>
+      <canvas id="trackCanvas"></canvas>
+      <div class="controls">
+        <button onclick="sendAction('restart')">Restart 16-Player Race</button>
+        <button onclick="sendAction('weather', 'Clear')">Clear</button>
+        <button onclick="sendAction('weather', 'LightRain')">Rain</button>
+        <button onclick="sendAction('weather', 'Thunderstorm')">Thunderstorm</button>
+        <button onclick="sendAction('weather', 'Snow')">Snow</button>
+        <button onclick="sendAction('weather', 'Fog')">Fog</button>
+        <button onclick="sendAction('time', 6.5)">Sunrise</button>
+        <button onclick="sendAction('time', 22.5)">Night</button>
+        <button class="warn" onclick="sendAction('anticheat')">Simulate Speedhack (920 km/h)</button>
+        <button onclick="sendAction('reconnect')">Toggle Racer_03 Disconnect/Reconnect</button>
+      </div>
+    </div>
+    <div class="right-col">
+      <div class="panel standings">
+        <div class="panel-title"><span>Live 16-Player Standings</span><span>Authoritative</span></div>
+        <table>
+          <thead><tr><th>#</th><th>Player</th><th>Car</th><th>Lap</th><th>Speed</th></tr></thead>
+          <tbody id="standingsBody"></tbody>
+        </table>
+      </div>
+      <div class="panel events">
+        <div class="panel-title"><span>ServerIntegration Events &amp; Security Log</span></div>
+        <div id="eventsList"></div>
+      </div>
+    </div>
+  </main>
+  <script>
+    const canvas = document.getElementById('trackCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function resize() {
+      canvas.width = canvas.clientWidth;
+      canvas.height = canvas.clientHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    async function sendAction(type, value) {
+      await fetch('/api/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type, value })
+      });
+    }
+
+    function draw(data) {
+      const w = canvas.width, h = canvas.height;
+      const cx = w / 2, cy = h / 2;
+      const scale = Math.min(w, h) / 460;
+
+      // Sky/ground tint by time of day
+      const isNight = data.timeOfDayHours < 6 || data.timeOfDayHours > 19.5;
+      ctx.fillStyle = isNight ? '#070a10' : '#0f172a';
+      ctx.fillRect(0, 0, w, h);
+
+      // Track oval
+      ctx.strokeStyle = data.weather.wetness > 0.5 ? '#1e3a5f' : '#334155';
+      ctx.lineWidth = 38 * scale;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 180 * scale, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Checkpoints
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const x1 = cx + Math.cos(a) * 160 * scale;
+        const y1 = cy + Math.sin(a) * 160 * scale;
+        const x2 = cx + Math.cos(a) * 200 * scale;
+        const y2 = cy + Math.sin(a) * 200 * scale;
+        ctx.strokeStyle = i === 0 ? '#22c55e' : '#475569';
+        ctx.lineWidth = i === 0 ? 4 : 2;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+
+      // 16 networked vehicles
+      for (const p of data.players) {
+        if (!p.connected) continue;
+        const px = cx + Math.cos(p.angle) * p.radius * scale;
+        const py = cy + Math.sin(p.angle) * p.radius * scale;
+        ctx.fillStyle = p.playerId === 'player_0' ? '#38bdf8' : (p.nitro ? '#f59e0b' : '#e2e8f0');
+        ctx.beginPath();
+        ctx.arc(px, py, p.playerId === 'player_0' ? 7 : 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Weather overlay
+      if (data.weather.rain > 0) {
+        ctx.strokeStyle = `rgba(147, 197, 253, ${data.weather.rain * 0.35})`;
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 60; i++) {
+          const rx = Math.random() * w, ry = Math.random() * h;
+          ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 6, ry + 14); ctx.stroke();
+        }
+      }
+      if (data.weather.snow > 0) {
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        for (let i = 0; i < 50; i++) {
+          ctx.fillRect(Math.random() * w, Math.random() * h, 2.5, 2.5);
+        }
+      }
+    }
+
+    async function poll() {
+      try {
+        const res = await fetch('/api/state');
+        const data = await res.json();
+        document.getElementById('weatherBadge').textContent = `Weather: ${data.weather.condition} (Grip ${data.weather.grip.toFixed(2)})`;
+        const hrs = Math.floor(data.timeOfDayHours);
+        const mins = Math.floor((data.timeOfDayHours - hrs) * 60);
+        document.getElementById('timeBadge').textContent = `Time: ${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')}`;
+        document.getElementById('phaseBadge').textContent = `Phase: ${data.phase}`;
+        document.getElementById('timerLabel').textContent = `${data.elapsedSec.toFixed(1)}s`;
+
+        const sorted = [...data.players].sort((a, b) => a.rank - b.rank);
+        document.getElementById('standingsBody').innerHTML = sorted.map(p => `
+          <tr>
+            <td>${p.rank}</td>
+            <td>${p.displayName}${p.connected ? '' : ' (DC)'}</td>
+            <td>${p.vehicleId}</td>
+            <td>${p.lap}/3</td>
+            <td>${Math.round(p.speedKmh)} km/h</td>
+          </tr>`).join('');
+
+        document.getElementById('eventsList').innerHTML = data.events.map(e => `
+          <div class="ev">
+            <span style="color:#64748b">[${e.ts}]</span>
+            <span class="${e.type === 'AntiCheat' ? 'ev-anti' : 'ev-type'}">${e.type}</span>: ${e.detail}
+          </div>`).join('');
+
+        draw(data);
+      } catch (_) {}
+      setTimeout(poll, 100);
+    }
+    poll();
+  </script>
+</body>
+</html>

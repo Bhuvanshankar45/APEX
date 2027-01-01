@@ -1,0 +1,33 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "1.0.0",
+  "FriendlyName": "Apex Horizon World & Multiplayer",
+  "Description": "AAA Open-World Racing Environment, Dynamic Weather/Traffic, Dedicated Authoritative 16-Player Multiplayer, Race Management, AI Opponents, Social/Progression, and Vehicle Integration Contract.",
+  "Category": "Networking",
+  "CreatedBy": "Lead World & Multiplayer Developer",
+  "DocsURL": "",
+  "MarketplaceURL": "",
+  "SupportURL": "",
+  "CanContainContent": true,
+  "IsBetaVersion": false,
+  "IsExperimentalVersion": false,
+  "Installed": false,
+  "Modules": [
+    {
+      "Name": "WorldAndMultiplayer",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ],
+  "Plugins": [
+    {
+      "Name": "OnlineSubsystem",
+      "Enabled": true
+    },
+    {
+      "Name": "OnlineSubsystemUtils",
+      "Enabled": true
+    }
+  ]
+}
