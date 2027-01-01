@@ -54,10 +54,10 @@ struct FControlLayoutConfig
 
     // Sensitivity & deadzone curves
     float SteeringDeadzone = 0.08f;
-    float SteeringSensitivity = 1.0f;
-    float SteeringLinearity = 1.45f;      // Gamma exponent (>1 gives finer center precision)
-    float KeyboardSteerSpeed = 3.8f;      // Ramp speed for digital keys
-    float KeyboardReturnSpeed = 5.2f;     // Auto-center speed
+    float SteeringSensitivity = 0.88f;
+    float SteeringLinearity = 1.65f;      // Gamma exponent (>1 gives finer center precision)
+    float KeyboardSteerSpeed = 2.8f;      // Smooth progressive ramp for realistic street grip
+    float KeyboardReturnSpeed = 5.8f;     // Crisp auto-center speed
     float SteeringWheelMaxLockDeg = 900.0f;
     float TiltMaxAngleDeg = 35.0f;        // Phone roll angle for full lock
     float TiltZeroOffsetDeg = 0.0f;       // Calibration offset

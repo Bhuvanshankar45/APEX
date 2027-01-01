@@ -5,6 +5,7 @@
   const RAD = 180 / Math.PI;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const lerp = (a, b, t) => a + (b - a) * t;
+  const moveTowards = (cur, tgt, maxD) => Math.abs(tgt - cur) <= maxD ? tgt : cur + (tgt > cur ? maxD : -maxD);
   const smoothstep = t => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
   const normAngle = a => { let x = a % 360; if (x > 180) x -= 360; if (x <= -180) x += 360; return x; };
 
@@ -48,117 +49,151 @@
       price: 185000, owned: true, hp: 630, torque: 600, weight: 1420, topSpeed: 332, zeroTo100: 3.1, pi: 815,
       length: 4.54, width: 1.96, height: 1.19, wheelbase: 2.67, trackWidth: 1.66, frontBias: 0.44, tireR: 0.34,
       redline: 8500, idle: 950, gears: [3.35, 2.28, 1.66, 1.28, 1.03, 0.85, 0.72], finalDrive: 3.85,
-      hasTurbo: false, maxBoost: 0, maxSteerDeg: 34, grip: 1.24, driftRet: 0.74, noseSlope: 0.42, cabinScale: 1.0,
-      paint: [0.90, 0.14, 0.12, 1.0], finish: 0
+      hasTurbo: false, maxBoost: 0, maxSteerDeg: 32, grip: 1.32, driftRet: 0.72, noseSlope: 0.46, cabinScale: 1.0,
+      paint: [0.88, 0.12, 0.12, 1.0], finish: 0
     },
     {
       id: 'hypercar_valkyrie_x1', name: 'Valkyrie X1', manufacturer: 'Nordic Hyperworks', class: 'Hypercar',
       price: 480000, owned: false, hp: 1180, torque: 920, weight: 1280, topSpeed: 412, zeroTo100: 2.2, pi: 975,
       length: 4.68, width: 2.02, height: 1.12, wheelbase: 2.74, trackWidth: 1.72, frontBias: 0.45, tireR: 0.35,
       redline: 8900, idle: 1000, gears: [3.25, 2.24, 1.68, 1.32, 1.06, 0.88, 0.74, 0.62], finalDrive: 3.55,
-      hasTurbo: true, maxBoost: 1.65, maxSteerDeg: 32, grip: 1.36, driftRet: 0.78, noseSlope: 0.48, cabinScale: 1.0,
-      paint: [0.10, 0.56, 0.96, 1.0], finish: 3
+      hasTurbo: true, maxBoost: 1.65, maxSteerDeg: 30, grip: 1.44, driftRet: 0.76, noseSlope: 0.52, cabinScale: 1.0,
+      paint: [0.09, 0.52, 0.94, 1.0], finish: 3
     },
     {
       id: 'sports_kurogane_rs', name: 'Kurogane RS', manufacturer: 'Kurogane Dynamics', class: 'Sports Car',
       price: 82000, owned: true, hp: 480, torque: 465, weight: 1310, topSpeed: 298, zeroTo100: 3.8, pi: 710,
       length: 4.38, width: 1.84, height: 1.27, wheelbase: 2.57, trackWidth: 1.58, frontBias: 0.51, tireR: 0.325,
       redline: 7900, idle: 850, gears: [3.55, 2.32, 1.65, 1.24, 0.98, 0.78], finalDrive: 4.10,
-      hasTurbo: false, maxBoost: 0, maxSteerDeg: 37, grip: 1.15, driftRet: 0.74, noseSlope: 0.35, cabinScale: 1.05,
-      paint: [0.96, 0.76, 0.12, 1.0], finish: 0
+      hasTurbo: false, maxBoost: 0, maxSteerDeg: 34, grip: 1.24, driftRet: 0.72, noseSlope: 0.36, cabinScale: 1.04,
+      paint: [0.95, 0.75, 0.10, 1.0], finish: 0
     },
     {
       id: 'muscle_ironclad_v8', name: 'Ironclad V8 Hellcat', manufacturer: 'Ironclad Detroit', class: 'Muscle Car',
       price: 95000, owned: true, hp: 797, torque: 920, weight: 1860, topSpeed: 318, zeroTo100: 3.5, pi: 760,
       length: 4.88, width: 1.98, height: 1.36, wheelbase: 2.94, trackWidth: 1.67, frontBias: 0.55, tireR: 0.355,
       redline: 6500, idle: 750, gears: [3.75, 2.36, 1.62, 1.21, 0.96, 0.75], finalDrive: 3.45,
-      hasTurbo: true, maxBoost: 0.95, maxSteerDeg: 35, grip: 1.10, driftRet: 0.68, noseSlope: 0.22, cabinScale: 1.12,
-      paint: [0.16, 0.17, 0.20, 1.0], finish: 1
+      hasTurbo: true, maxBoost: 0.95, maxSteerDeg: 33, grip: 1.18, driftRet: 0.68, noseSlope: 0.24, cabinScale: 1.10,
+      paint: [0.16, 0.17, 0.21, 1.0], finish: 1
     },
     {
       id: 'drift_sakura_s15', name: 'Sakura S15 Spec-D', manufacturer: 'Sakura Tuning', class: 'Drift Car',
       price: 112000, owned: true, hp: 560, torque: 540, weight: 1235, topSpeed: 288, zeroTo100: 3.6, pi: 745,
       length: 4.44, width: 1.88, height: 1.26, wheelbase: 2.53, trackWidth: 1.62, frontBias: 0.53, tireR: 0.32,
       redline: 8000, idle: 1050, gears: [3.40, 2.25, 1.58, 1.22, 1.00, 0.84], finalDrive: 4.30,
-      hasTurbo: true, maxBoost: 1.55, maxSteerDeg: 58, grip: 1.12, driftRet: 0.86, noseSlope: 0.35, cabinScale: 1.0,
-      paint: [0.96, 0.34, 0.62, 1.0], finish: 0
+      hasTurbo: true, maxBoost: 1.55, maxSteerDeg: 46, grip: 1.18, driftRet: 0.84, noseSlope: 0.36, cabinScale: 1.0,
+      paint: [0.95, 0.32, 0.60, 1.0], finish: 0
     },
     {
       id: 'racing_lemans_lmpr', name: 'LeMans LMP-R', manufacturer: 'Apex Motorsport', class: 'Racing Car',
       price: 360000, owned: false, hp: 920, torque: 705, weight: 960, topSpeed: 378, zeroTo100: 2.4, pi: 945,
       length: 4.72, width: 1.99, height: 1.04, wheelbase: 2.86, trackWidth: 1.70, frontBias: 0.45, tireR: 0.34,
       redline: 9300, idle: 1400, gears: [3.18, 2.25, 1.70, 1.35, 1.11, 0.94, 0.80], finalDrive: 3.65,
-      hasTurbo: true, maxBoost: 1.45, maxSteerDeg: 30, grip: 1.48, driftRet: 0.66, noseSlope: 0.52, cabinScale: 0.88,
+      hasTurbo: true, maxBoost: 1.45, maxSteerDeg: 28, grip: 1.54, driftRet: 0.66, noseSlope: 0.54, cabinScale: 0.88,
       paint: [0.96, 0.96, 0.99, 1.0], finish: 0
     }
   ];
 
-  // ---- Open-World Regions, Roads & Race Modes ----
-  const TRACK_HW = 11.5;
-  const CENTERLINE = [];
-  for (let i = 0; i < 160; i++) {
-    const t = (2 * Math.PI * i) / 160;
-    CENTERLINE.push([
-      260 * Math.sin(t) + 45 * Math.sin(2 * t),
-      175 * (1 - Math.cos(t)) + 32 * Math.sin(3 * t),
-      0
-    ]);
+  // ---- Realistic Open-World City Street Grid (-440m .. +440m) ----
+  const AVENUE_COORDS = [-320, -160, 0, 160, 320];
+  const STREET_HALF_WIDTH = 9.0; // 18m wide 4-lane city streets
+  const CITY_LIMIT = 450;
+
+  const CITY_STREETS = [];
+  for (const y of AVENUE_COORDS) {
+    CITY_STREETS.push({ axis: 'x', coord: y, min: -440, max: 440, halfWidth: y === 0 ? 11.0 : STREET_HALF_WIDTH });
   }
-  const CHECKPOINTS = [];
-  for (let c = 0; c < 10; c++) {
-    const idx = Math.floor((c * CENTERLINE.length) / 10);
-    const nxt = (idx + 1) % CENTERLINE.length;
-    const dx = CENTERLINE[nxt][0] - CENTERLINE[idx][0];
-    const dy = CENTERLINE[nxt][1] - CENTERLINE[idx][1];
-    const len = Math.hypot(dx, dy) || 1;
-    CHECKPOINTS.push({ index: c, pos: CENTERLINE[idx], dir: [dx / len, dy / len, 0] });
+  for (const x of AVENUE_COORDS) {
+    CITY_STREETS.push({ axis: 'y', coord: x, min: -440, max: 440, halfWidth: x === 0 ? 11.0 : STREET_HALF_WIDTH });
   }
 
-  // Secondary Open-World Roads (Cross-map Highway & Mountain Loop)
-  const WORLD_ROADS = [
-    CENTERLINE,
-    // East-West Horizon Boulevard
-    [[-340, 175, 0], [-180, 175, 0], [0, 175, 0], [180, 175, 0], [340, 175, 0]],
-    // North-South Coastal Highway
-    [[0, -60, 0], [0, 80, 0], [0, 175, 0], [0, 310, 0], [0, 420, 0]]
-  ];
-
-  const WORLD_REGIONS = [
-    { id: 'circuit', name: 'Apex Grand Circuit', type: 'Circuit Race', pos: [0, 0, 0], desc: '3-Lap FIA circuit vs 5 rivals' },
-    { id: 'downtown', name: 'Downtown Horizon', type: 'Sprint Race', pos: [260, 175, 0], desc: 'High-speed city sprint' },
-    { id: 'docks', name: 'Sakura Drift Docks', type: 'Drift Challenge', pos: [-260, 175, 0], desc: 'Wide drift pads & hairpins' },
-    { id: 'alpine', name: 'Alpine Pass', type: 'Time Trial', pos: [0, 350, 0], desc: 'Solo hotlap precision run' },
-    { id: 'coastal', name: 'Coastal Highway', type: 'Open World Free Roam', pos: [0, 175, 0], desc: 'Explore open map & weather' }
-  ];
-
-  const WEATHER_PRESETS = {
-    Clear: { grip: 1.00, wetness: 0.0, fog: 0.0008, rain: 0, snow: 0 },
-    LightRain: { grip: 0.78, wetness: 0.65, fog: 0.0018, rain: 140, snow: 0 },
-    Thunderstorm: { grip: 0.64, wetness: 0.95, fog: 0.0028, rain: 260, snow: 0 },
-    Snow: { grip: 0.48, wetness: 0.35, fog: 0.0025, rain: 0, snow: 200 },
-    Fog: { grip: 0.88, wetness: 0.25, fog: 0.0052, rain: 0, snow: 0 }
+  // City-Street Race Routes (placed strictly along actual city avenues & intersections!)
+  const RACE_ROUTES = {
+    circuit: [
+      [0, 0, 0], [160, 0, 0], [320, 0, 0], [320, 160, 0], [320, 320, 0],
+      [160, 320, 0], [0, 320, 0], [-160, 320, 0], [-160, 160, 0], [-160, 0, 0]
+    ],
+    sprint: [
+      [-320, 0, 0], [-160, 0, 0], [0, 0, 0], [160, 0, 0], [320, 0, 0], [320, 160, 0], [320, 320, 0]
+    ],
+    drift: [
+      [-320, -320, 0], [-320, -160, 0], [-320, 0, 0], [-320, 160, 0], [-160, 160, 0], [-160, 0, 0], [-160, -160, 0], [-160, -320, 0]
+    ],
+    timetrial: [
+      [0, -320, 0], [320, -320, 0], [320, 0, 0], [320, 320, 0], [0, 320, 0], [-320, 320, 0], [-320, 0, 0], [-320, -320, 0]
+    ],
+    freeroam: [
+      [0, 0, 0], [160, 0, 0], [160, 160, 0], [0, 160, 0]
+    ]
   };
 
-  // ---- Smooth Lofted Procedural Car Geometry (curved profiles instead of boxy blocks) ----
+  // City Districts / Regions for World Map
+  const WORLD_REGIONS = [
+    { id: 'downtown', name: 'Downtown Financial District', type: 'Street GP Start', pos: [0, 0, 0], mode: 'circuit', desc: 'Skyscraper core & 4-lane Horizon Blvd' },
+    { id: 'midtown', name: 'Midtown Crossings', type: 'Avenue Sprint', pos: [-320, 0, 0], mode: 'sprint', desc: 'High-speed west-to-east boulevard sprint' },
+    { id: 'docks', name: 'Harbor & Drift District', type: 'Drift Challenge', pos: [-320, -160, 0], mode: 'drift', desc: 'Technical 90-degree warehouse street corners' },
+    { id: 'waterfront', name: 'Bayfront Expressway', type: 'Time Trial', pos: [320, 160, 0], mode: 'timetrial', desc: 'Fast perimeter highway hotlap' },
+    { id: 'park', name: 'Central Horizon Park', type: 'Open World Free Roam', pos: [160, 160, 0], mode: 'freeroam', desc: 'Free drive through traffic & dynamic weather' }
+  ];
+
+  // City Blocks & Procedural Architectural Buildings (16 city quadrants between the 5x5 avenues)
+  const CITY_BLOCKS = [];
+  for (let bx = 0; bx < AVENUE_COORDS.length - 1; bx++) {
+    for (let by = 0; by < AVENUE_COORDS.length - 1; by++) {
+      const x0 = AVENUE_COORDS[bx] + STREET_HALF_WIDTH + 4;
+      const x1 = AVENUE_COORDS[bx + 1] - STREET_HALF_WIDTH - 4;
+      const y0 = AVENUE_COORDS[by] + STREET_HALF_WIDTH + 4;
+      const y1 = AVENUE_COORDS[by + 1] - STREET_HALF_WIDTH - 4;
+      const cx = (x0 + x1) * 0.5, cy = (y0 + y1) * 0.5;
+      const w = x1 - x0, d = y1 - y0;
+      const isPark = (bx === 2 && by === 2) || (bx === 0 && by === 2);
+      const buildings = [];
+      if (!isPark) {
+        // 4 realistic multi-tier architectural buildings per block
+        const offsets = [[-w * 0.24, -d * 0.24], [w * 0.24, -d * 0.24], [-w * 0.24, d * 0.24], [w * 0.24, d * 0.24]];
+        offsets.forEach((off, k) => {
+          const seed = (bx * 17 + by * 31 + k * 13) % 100;
+          const distFromCenter = Math.hypot(cx + off[0], cy + off[1]);
+          const heightScale = distFromCenter < 220 ? 1.55 : 0.95;
+          const h = (26 + (seed % 55)) * heightScale;
+          const bw = 36 + (seed % 16);
+          const bd = 36 + ((seed * 3) % 16);
+          const style = seed % 3; // 0=Glass Tower, 1=Stone/Brick Midrise, 2=Modern Stepped Skyscraper
+          buildings.push({ x: cx + off[0], y: cy + off[1], w: bw, d: bd, h, style, seed });
+        });
+      }
+      CITY_BLOCKS.push({ cx, cy, w, d, isPark, buildings });
+    }
+  }
+
+  const WEATHER_PRESETS = {
+    Clear: { grip: 1.00, wetness: 0.0, fog: 0.00055, rain: 0, snow: 0 },
+    LightRain: { grip: 0.80, wetness: 0.70, fog: 0.0014, rain: 150, snow: 0 },
+    Thunderstorm: { grip: 0.66, wetness: 0.95, fog: 0.0022, rain: 280, snow: 0 },
+    Snow: { grip: 0.52, wetness: 0.35, fog: 0.0020, rain: 0, snow: 220 },
+    Fog: { grip: 0.90, wetness: 0.25, fog: 0.0044, rain: 0, snow: 0 }
+  };
+
+  // ---- Sculpted Multi-Station Car Mesh Generator ----
   function pushQuadSmooth(verts, norms, tris, p0, p1, p2, p3) {
-    const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
-    const vx = p3[0] - p0[0], vy = p3[1] - p0[1], vz = p3[2] - p0[2];
-    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const ux = p1[0]-p0[0], uy = p1[1]-p0[1], uz = p1[2]-p0[2];
+    const vx = p3[0]-p0[0], vy = p3[1]-p0[1], vz = p3[2]-p0[2];
+    let nx = uy*vz - uz*vy, ny = uz*vx - ux*vz, nz = ux*vy - uy*vx;
     const len = Math.hypot(nx, ny, nz) || 1;
     nx /= len; ny /= len; nz /= len;
     const b = verts.length / 3;
     verts.push(...p0, ...p1, ...p2, ...p3);
     for (let i = 0; i < 4; i++) norms.push(nx, ny, nz);
-    tris.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    tris.push(b, b+1, b+2, b, b+2, b+3);
   }
 
   function addBox(verts, norms, tris, cx, cy, cz, hx, hy, hz) {
-    const x0 = cx - hx, x1 = cx + hx, y0 = cy - hy, y1 = cy + hy, z0 = cz - hz, z1 = cz + hz;
-    const q = (p0, p1, p2, p3, n) => {
+    const x0 = cx-hx, x1 = cx+hx, y0 = cy-hy, y1 = cy+hy, z0 = cz-hz, z1 = cz+hz;
+    const q = (p0,p1,p2,p3,n) => {
       const b = verts.length / 3;
       verts.push(...p0, ...p1, ...p2, ...p3);
       for (let i = 0; i < 4; i++) norms.push(...n);
-      tris.push(b, b + 1, b + 2, b, b + 2, b + 3);
+      tris.push(b, b+1, b+2, b, b+2, b+3);
     };
     q([x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1],[1,0,0]);
     q([x0,y1,z0],[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[-1,0,0]);
@@ -169,44 +204,35 @@
   }
 
   function addCyl(verts, norms, tris, cx, cy, cz, r, w, segs, axis) {
-    const base = verts.length / 3;
-    const hw = w * 0.5;
+    const base = verts.length / 3, hw = w * 0.5;
     for (let i = 0; i <= segs; i++) {
-      const ang = (i / segs) * Math.PI * 2;
-      const c = Math.cos(ang), s = Math.sin(ang);
+      const ang = (i / segs) * Math.PI * 2, c = Math.cos(ang), s = Math.sin(ang);
       if (axis === 0) {
-        verts.push(cx - hw, cy + c * r, cz + s * r, cx + hw, cy + c * r, cz + s * r);
+        verts.push(cx - hw, cy + c*r, cz + s*r, cx + hw, cy + c*r, cz + s*r);
         norms.push(0, c, s, 0, c, s);
       } else {
-        verts.push(cx + c * r, cy - hw, cz + s * r, cx + c * r, cy + hw, cz + s * r);
+        verts.push(cx + c*r, cy - hw, cz + s*r, cx + c*r, cy + hw, cz + s*r);
         norms.push(c, 0, s, c, 0, s);
       }
     }
     for (let i = 0; i < segs; i++) {
-      const a = base + i * 2, b = a + 1, c = a + 2, d = a + 3;
+      const a = base + i*2, b = a+1, c = a+2, d = a+3;
       tris.push(a, c, b, b, c, d);
     }
   }
 
   function buildLoftedHull(verts, norms, tris, stations) {
-    // Each station: { x, wLow, wMid, wTop, zBot, zMid, zTop }
     const ringOf = s => [
-      [s.x, -s.wLow, s.zBot],
-      [s.x, -s.wMid, s.zMid],
-      [s.x, -s.wTop, s.zTop],
-      [s.x,  s.wTop, s.zTop],
-      [s.x,  s.wMid, s.zMid],
-      [s.x,  s.wLow, s.zBot]
+      [s.x, -s.wLow, s.zBot], [s.x, -s.wMid, s.zMid], [s.x, -s.wTop, s.zTop],
+      [s.x,  s.wTop, s.zTop], [s.x,  s.wMid, s.zMid], [s.x,  s.wLow, s.zBot]
     ];
     for (let i = 0; i + 1 < stations.length; i++) {
-      const r0 = ringOf(stations[i]);
-      const r1 = ringOf(stations[i + 1]);
+      const r0 = ringOf(stations[i]), r1 = ringOf(stations[i+1]);
       for (let k = 0; k < r0.length; k++) {
         const kn = (k + 1) % r0.length;
         pushQuadSmooth(verts, norms, tris, r0[k], r1[k], r1[kn], r0[kn]);
       }
     }
-    // Front & rear endcaps
     const f = ringOf(stations[0]);
     pushQuadSmooth(verts, norms, tris, f[0], f[5], f[4], f[1]);
     pushQuadSmooth(verts, norms, tris, f[1], f[4], f[3], f[2]);
@@ -217,42 +243,42 @@
 
   function buildVehicleMeshPayload(car, prof, meshVersion) {
     const hl = car.length * 0.5, hw = car.width * 0.5, h = car.height;
-    const zBase = car.tireR * 0.48 + (prof.rideHeightMm || 0) * 0.001;
+    const zBase = car.tireR * 0.44 + (prof.rideHeightMm || 0) * 0.001;
     const sections = [];
     const mkSec = section => ({ section, verts: [], norms: [], tris: [] });
 
-    // Sculpted 9-station aerodynamic lower body + sculpted greenhouse
     const body = mkSec(0);
     const wide = prof.bodyKit === 2 ? 1.07 : 1.0;
-    const noseDrop = car.noseSlope * 0.16;
+    const noseDrop = car.noseSlope * 0.17;
+    // 10-station sculpted automotive body with fender arches and tapered nose/tail
     buildLoftedHull(body.verts, body.norms, body.tris, [
-      { x:  hl * 1.02, wLow: hw * 0.78 * wide, wMid: hw * 0.84 * wide, wTop: hw * 0.68, zBot: zBase + 0.05, zMid: zBase + h * (0.26 - noseDrop), zTop: zBase + h * (0.34 - noseDrop) },
-      { x:  hl * 0.76, wLow: hw * 0.92 * wide, wMid: hw * 0.98 * wide, wTop: hw * 0.82, zBot: zBase + 0.04, zMid: zBase + h * 0.44, zTop: zBase + h * 0.49 },
-      { x:  hl * 0.42, wLow: hw * 0.95 * wide, wMid: hw * 0.99 * wide, wTop: hw * 0.84, zBot: zBase + 0.04, zMid: zBase + h * 0.50, zTop: zBase + h * 0.56 },
-      { x:  hl * 0.05, wLow: hw * 0.92,        wMid: hw * 0.95,        wTop: hw * 0.85, zBot: zBase + 0.04, zMid: zBase + h * 0.48, zTop: zBase + h * 0.55 },
-      { x: -hl * 0.45, wLow: hw * 0.96 * wide, wMid: hw * 1.01 * wide, wTop: hw * 0.86, zBot: zBase + 0.04, zMid: zBase + h * 0.53, zTop: zBase + h * 0.59 },
-      { x: -hl * 0.82, wLow: hw * 0.92 * wide, wMid: hw * 0.96 * wide, wTop: hw * 0.82, zBot: zBase + 0.06, zMid: zBase + h * 0.52, zTop: zBase + h * 0.57 },
-      { x: -hl * 1.01, wLow: hw * 0.82 * wide, wMid: hw * 0.88 * wide, wTop: hw * 0.76, zBot: zBase + 0.12, zMid: zBase + h * 0.47, zTop: zBase + h * 0.52 }
+      { x:  hl * 1.03, wLow: hw * 0.72 * wide, wMid: hw * 0.80 * wide, wTop: hw * 0.62, zBot: zBase + 0.04, zMid: zBase + h * (0.22 - noseDrop), zTop: zBase + h * (0.28 - noseDrop) },
+      { x:  hl * 0.84, wLow: hw * 0.88 * wide, wMid: hw * 0.96 * wide, wTop: hw * 0.78, zBot: zBase + 0.04, zMid: zBase + h * 0.39, zTop: zBase + h * 0.45 },
+      { x:  hl * 0.58, wLow: hw * 0.94 * wide, wMid: hw * 1.00 * wide, wTop: hw * 0.83, zBot: zBase + 0.05, zMid: zBase + h * 0.47, zTop: zBase + h * 0.53 },
+      { x:  hl * 0.28, wLow: hw * 0.90,        wMid: hw * 0.93,        wTop: hw * 0.82, zBot: zBase + 0.04, zMid: zBase + h * 0.46, zTop: zBase + h * 0.54 },
+      { x: -hl * 0.06, wLow: hw * 0.91,        wMid: hw * 0.94,        wTop: hw * 0.83, zBot: zBase + 0.04, zMid: zBase + h * 0.48, zTop: zBase + h * 0.55 },
+      { x: -hl * 0.46, wLow: hw * 0.95 * wide, wMid: hw * 1.01 * wide, wTop: hw * 0.86, zBot: zBase + 0.05, zMid: zBase + h * 0.53, zTop: zBase + h * 0.59 },
+      { x: -hl * 0.82, wLow: hw * 0.92 * wide, wMid: hw * 0.97 * wide, wTop: hw * 0.81, zBot: zBase + 0.07, zMid: zBase + h * 0.52, zTop: zBase + h * 0.57 },
+      { x: -hl * 1.02, wLow: hw * 0.80 * wide, wMid: hw * 0.86 * wide, wTop: hw * 0.74, zBot: zBase + 0.13, zMid: zBase + h * 0.46, zTop: zBase + h * 0.51 }
     ]);
-    // Sculpted Cabin Roof & Fastback Pillars
+    // Sleek sculpted roofline
     buildLoftedHull(body.verts, body.norms, body.tris, [
-      { x:  hl * 0.28, wLow: hw * 0.78, wMid: hw * 0.74, wTop: hw * 0.68, zBot: zBase + h * 0.54, zMid: zBase + h * 0.66 * car.cabinScale, zTop: zBase + h * 0.72 * car.cabinScale },
-      { x:  hl * 0.04, wLow: hw * 0.76, wMid: hw * 0.70, wTop: hw * 0.60, zBot: zBase + h * 0.55, zMid: zBase + h * 0.86 * car.cabinScale, zTop: zBase + h * 0.92 * car.cabinScale },
-      { x: -hl * 0.36, wLow: hw * 0.76, wMid: hw * 0.70, wTop: hw * 0.58, zBot: zBase + h * 0.55, zMid: zBase + h * 0.84 * car.cabinScale, zTop: zBase + h * 0.90 * car.cabinScale },
-      { x: -hl * 0.76, wLow: hw * 0.78, wMid: hw * 0.72, wTop: hw * 0.62, zBot: zBase + h * 0.54, zMid: zBase + h * 0.60 * car.cabinScale, zTop: zBase + h * 0.63 * car.cabinScale }
+      { x:  hl * 0.30, wLow: hw * 0.77, wMid: hw * 0.73, wTop: hw * 0.66, zBot: zBase + h * 0.53, zMid: zBase + h * 0.64 * car.cabinScale, zTop: zBase + h * 0.70 * car.cabinScale },
+      { x:  hl * 0.04, wLow: hw * 0.75, wMid: hw * 0.69, wTop: hw * 0.58, zBot: zBase + h * 0.55, zMid: zBase + h * 0.87 * car.cabinScale, zTop: zBase + h * 0.93 * car.cabinScale },
+      { x: -hl * 0.38, wLow: hw * 0.75, wMid: hw * 0.69, wTop: hw * 0.56, zBot: zBase + h * 0.55, zMid: zBase + h * 0.84 * car.cabinScale, zTop: zBase + h * 0.90 * car.cabinScale },
+      { x: -hl * 0.78, wLow: hw * 0.77, wMid: hw * 0.71, wTop: hw * 0.61, zBot: zBase + h * 0.54, zMid: zBase + h * 0.59 * car.cabinScale, zTop: zBase + h * 0.62 * car.cabinScale }
     ]);
-    // Side mirrors
     addBox(body.verts, body.norms, body.tris, hl * 0.22, -hw * 0.94, zBase + h * 0.58, 0.08, 0.12, 0.045);
     addBox(body.verts, body.norms, body.tris, hl * 0.22,  hw * 0.94, zBase + h * 0.58, 0.08, 0.12, 0.045);
     sections.push(body);
 
-    // Swept Windshield & Side Glass
+    // Swept Glass Greenhouse
     const glass = mkSec(1);
     buildLoftedHull(glass.verts, glass.norms, glass.tris, [
-      { x:  hl * 0.42, wLow: hw * 0.77, wMid: hw * 0.73, wTop: hw * 0.66, zBot: zBase + h * 0.53, zMid: zBase + h * 0.62 * car.cabinScale, zTop: zBase + h * 0.66 * car.cabinScale },
-      { x:  hl * 0.06, wLow: hw * 0.78, wMid: hw * 0.72, wTop: hw * 0.61, zBot: zBase + h * 0.55, zMid: zBase + h * 0.83 * car.cabinScale, zTop: zBase + h * 0.88 * car.cabinScale },
-      { x: -hl * 0.34, wLow: hw * 0.78, wMid: hw * 0.72, wTop: hw * 0.60, zBot: zBase + h * 0.55, zMid: zBase + h * 0.81 * car.cabinScale, zTop: zBase + h * 0.86 * car.cabinScale },
-      { x: -hl * 0.68, wLow: hw * 0.76, wMid: hw * 0.70, wTop: hw * 0.61, zBot: zBase + h * 0.54, zMid: zBase + h * 0.62 * car.cabinScale, zTop: zBase + h * 0.65 * car.cabinScale }
+      { x:  hl * 0.44, wLow: hw * 0.76, wMid: hw * 0.72, wTop: hw * 0.65, zBot: zBase + h * 0.52, zMid: zBase + h * 0.60 * car.cabinScale, zTop: zBase + h * 0.64 * car.cabinScale },
+      { x:  hl * 0.06, wLow: hw * 0.77, wMid: hw * 0.71, wTop: hw * 0.60, zBot: zBase + h * 0.55, zMid: zBase + h * 0.84 * car.cabinScale, zTop: zBase + h * 0.89 * car.cabinScale },
+      { x: -hl * 0.36, wLow: hw * 0.77, wMid: hw * 0.71, wTop: hw * 0.59, zBot: zBase + h * 0.55, zMid: zBase + h * 0.81 * car.cabinScale, zTop: zBase + h * 0.86 * car.cabinScale },
+      { x: -hl * 0.70, wLow: hw * 0.75, wMid: hw * 0.69, wTop: hw * 0.60, zBot: zBase + h * 0.54, zMid: zBase + h * 0.61 * car.cabinScale, zTop: zBase + h * 0.64 * car.cabinScale }
     ]);
     sections.push(glass);
 
@@ -269,25 +295,27 @@
     }
     sections.push(seats);
 
+    // Carbon Front Grille, Splitter, Side Skirts & Rear Diffuser
+    const kit = mkSec(5);
+    addBox(kit.verts, kit.norms, kit.tris, hl * 1.02, 0, zBase + h * 0.16, 0.04, hw * 0.54, 0.08);
     if (prof.bodyKit > 0) {
-      const kit = mkSec(5);
       const reach = prof.bodyKit === 3 ? 0.16 : 0.10;
       addBox(kit.verts, kit.norms, kit.tris, hl + reach * 0.5, 0, zBase + 0.04, reach, hw * 0.96, 0.025);
       addBox(kit.verts, kit.norms, kit.tris, 0, -hw * 0.98 * wide, zBase + 0.05, car.wheelbase * 0.38, 0.07, 0.025);
       addBox(kit.verts, kit.norms, kit.tris, 0,  hw * 0.98 * wide, zBase + 0.05, car.wheelbase * 0.38, 0.07, 0.025);
-      addBox(kit.verts, kit.norms, kit.tris, -hl - 0.05, 0, zBase + 0.09, 0.12, hw * 0.80, 0.05);
-      sections.push(kit);
     }
+    addBox(kit.verts, kit.norms, kit.tris, -hl - 0.04, 0, zBase + 0.09, 0.11, hw * 0.78, 0.05);
+    sections.push(kit);
 
     if (prof.spoiler > 0) {
       const wing = mkSec(6);
       if (prof.spoiler === 1) {
-        addBox(wing.verts, wing.norms, wing.tris, -hl * 0.95, 0, zBase + h * 0.56, 0.09, hw * 0.82, 0.03);
+        addBox(wing.verts, wing.norms, wing.tris, -hl * 0.95, 0, zBase + h * 0.55, 0.09, hw * 0.80, 0.03);
       } else {
         const wz = zBase + h * (prof.spoiler === 3 ? 0.92 : 0.82);
-        addBox(wing.verts, wing.norms, wing.tris, -hl * 0.96, 0, wz, 0.17, hw * 0.96, 0.022);
-        addBox(wing.verts, wing.norms, wing.tris, -hl * 0.96, -hw * 0.96, wz, 0.19, 0.015, 0.11);
-        addBox(wing.verts, wing.norms, wing.tris, -hl * 0.96,  hw * 0.96, wz, 0.19, 0.015, 0.11);
+        addBox(wing.verts, wing.norms, wing.tris, -hl * 0.96, 0, wz, 0.17, hw * 0.95, 0.022);
+        addBox(wing.verts, wing.norms, wing.tris, -hl * 0.96, -hw * 0.95, wz, 0.19, 0.015, 0.11);
+        addBox(wing.verts, wing.norms, wing.tris, -hl * 0.96,  hw * 0.95, wz, 0.19, 0.015, 0.11);
         addBox(wing.verts, wing.norms, wing.tris, -hl * 0.90, -0.34, (wz + zBase + h * 0.50) * 0.5, 0.06, 0.018, 0.18);
         addBox(wing.verts, wing.norms, wing.tris, -hl * 0.90,  0.34, (wz + zBase + h * 0.50) * 0.5, 0.06, 0.018, 0.18);
       }
@@ -306,19 +334,18 @@
     else { addTip(-0.08); addTip(0.08); }
     sections.push(exhaust);
 
-    // Sleek LED headlights & full-width taillight bar
     const head = mkSec(8);
-    addBox(head.verts, head.norms, head.tris, hl * 0.99, -hw * 0.62, zBase + h * 0.28, 0.05, 0.19, 0.032);
-    addBox(head.verts, head.norms, head.tris, hl * 0.99,  hw * 0.62, zBase + h * 0.28, 0.05, 0.19, 0.032);
+    addBox(head.verts, head.norms, head.tris, hl * 0.99, -hw * 0.62, zBase + h * 0.27, 0.05, 0.20, 0.032);
+    addBox(head.verts, head.norms, head.tris, hl * 0.99,  hw * 0.62, zBase + h * 0.27, 0.05, 0.20, 0.032);
     sections.push(head);
 
     const tail = mkSec(9);
-    addBox(tail.verts, tail.norms, tail.tris, -hl * 1.00, 0, zBase + h * 0.44, 0.03, hw * 0.72, 0.032);
+    addBox(tail.verts, tail.norms, tail.tris, -hl * 1.00, 0, zBase + h * 0.44, 0.03, hw * 0.72, 0.030);
     sections.push(tail);
 
     const ind = mkSec(10);
-    addBox(ind.verts, ind.norms, ind.tris, hl * 0.98, -hw * 0.80, zBase + h * 0.25, 0.03, 0.07, 0.022);
-    addBox(ind.verts, ind.norms, ind.tris, hl * 0.98,  hw * 0.80, zBase + h * 0.25, 0.03, 0.07, 0.022);
+    addBox(ind.verts, ind.norms, ind.tris, hl * 0.98, -hw * 0.80, zBase + h * 0.24, 0.03, 0.07, 0.022);
+    addBox(ind.verts, ind.norms, ind.tris, hl * 0.98,  hw * 0.80, zBase + h * 0.24, 0.03, 0.07, 0.022);
     addBox(ind.verts, ind.norms, ind.tris, -hl * 1.00, -hw * 0.78, zBase + h * 0.40, 0.03, 0.07, 0.022);
     addBox(ind.verts, ind.norms, ind.tris, -hl * 1.00,  hw * 0.78, zBase + h * 0.40, 0.03, 0.07, 0.022);
     sections.push(ind);
@@ -340,7 +367,7 @@
       const isLeft = w === 0 || w === 2;
       const tire = mkSec(12), rim = mkSec(13), brk = mkSec(14);
       addCyl(tire.verts, tire.norms, tire.tris, 0, 0, 0, car.tireR, 0.29, 28, 1);
-      addCyl(rim.verts, rim.norms, rim.tris, 0, 0, 0, car.tireR * 0.66, 0.25, 24, 1);
+      addCyl(rim.verts, rim.norms, rim.tris, 0, 0, 0, car.tireR * 0.68, 0.25, 24, 1);
       const side = isLeft ? -0.125 : 0.125;
       for (let i = 0; i < spokes; i++) {
         const a = (2 * Math.PI * i) / spokes;
@@ -358,7 +385,7 @@
     };
   }
 
-  // ---- Persistent Sim State ----
+  // ---- Profiles, Rivals & Civilian City Traffic ----
   const profiles = {};
   CATALOG.forEach(c => {
     profiles[c.id] = {
@@ -372,18 +399,41 @@
   });
 
   const aiRivals = [
-    { name: 'Racer_Valkyrie', car: 'Valkyrie X1', idx: 5, pos: [...CENTERLINE[5]], yawDeg: 0, speedMs: 28, spin: 0, lap: 1, color: [0.2, 0.7, 1.0, 1.0] },
-    { name: 'Kuro_Drifter', car: 'Sakura S15', idx: 10, pos: [...CENTERLINE[10]], yawDeg: 0, speedMs: 24, spin: 0, lap: 1, color: [1.0, 0.3, 0.6, 1.0] },
-    { name: 'LMP_Proto', car: 'LeMans LMP-R', idx: 15, pos: [...CENTERLINE[15]], yawDeg: 0, speedMs: 31, spin: 0, lap: 1, color: [0.95, 0.95, 0.98, 1.0] },
-    { name: 'Detroit_V8', car: 'Ironclad V8', idx: 20, pos: [...CENTERLINE[20]], yawDeg: 0, speedMs: 22, spin: 0, lap: 1, color: [1.0, 0.65, 0.1, 1.0] },
-    { name: 'Apex_Shadow', car: 'Kurogane RS', idx: 26, pos: [...CENTERLINE[26]], yawDeg: 0, speedMs: 23, spin: 0, lap: 1, color: [0.2, 0.95, 0.55, 1.0] }
+    { name: 'Racer_Valkyrie', car: 'Valkyrie X1', wpIdx: 1, pos: [60, 0, 0], yawDeg: 0, speedMs: 30, spin: 0, lap: 1, color: [0.15, 0.58, 0.95, 1] },
+    { name: 'Kuro_Drifter', car: 'Sakura S15', wpIdx: 2, pos: [140, 0, 0], yawDeg: 0, speedMs: 26, spin: 0, lap: 1, color: [0.95, 0.30, 0.58, 1] },
+    { name: 'LMP_Proto', car: 'LeMans LMP-R', wpIdx: 3, pos: [320, 40, 0], yawDeg: 90, speedMs: 32, spin: 0, lap: 1, color: [0.94, 0.95, 0.98, 1] },
+    { name: 'Detroit_V8', car: 'Ironclad V8', wpIdx: 4, pos: [320, 140, 0], yawDeg: 90, speedMs: 25, spin: 0, lap: 1, color: [0.96, 0.62, 0.12, 1] },
+    { name: 'Apex_Shadow', car: 'Kurogane RS', wpIdx: 5, pos: [260, 320, 0], yawDeg: 180, speedMs: 27, spin: 0, lap: 1, color: [0.18, 0.88, 0.52, 1] }
   ];
 
+  // 20 Civilian Traffic Cars cruising city lanes at realistic speeds (45-65 km/h)
+  const TRAFFIC_COLORS = [
+    [0.78, 0.80, 0.84, 1], [0.16, 0.20, 0.28, 1], [0.58, 0.14, 0.16, 1],
+    [0.20, 0.34, 0.48, 1], [0.85, 0.85, 0.88, 1], [0.28, 0.30, 0.34, 1]
+  ];
+  const trafficCars = [];
+  for (let i = 0; i < 20; i++) {
+    const axis = i % 2 === 0 ? 'x' : 'y';
+    const laneCoord = AVENUE_COORDS[i % AVENUE_COORDS.length];
+    const dir = (i % 4 < 2) ? 1 : -1;
+    const laneOffset = dir * 4.2; // Right-hand lane offset
+    const prog = -380 + ((i * 73) % 760);
+    trafficCars.push({
+      axis, laneCoord, dir, laneOffset, prog,
+      pos: axis === 'x' ? [prog, laneCoord - laneOffset, 0.04] : [laneCoord + laneOffset, prog, 0.04],
+      yawDeg: axis === 'x' ? (dir > 0 ? 0 : 180) : (dir > 0 ? 90 : -90),
+      speedMs: 12.5 + (i % 5) * 1.4,
+      spin: 0,
+      braking: false,
+      color: TRAFFIC_COLORS[i % TRAFFIC_COLORS.length]
+    });
+  }
+
   const sim = {
-    screen: 'drive', // 'drive' | 'garage'
-    raceMode: 'circuit', // 'circuit' | 'sprint' | 'drift' | 'timetrial' | 'freeroam'
+    screen: 'drive',
+    raceMode: 'circuit',
     weather: 'Clear',
-    timeOfDay: 15.5, // 0..24 hours (6.5=sunrise, 15.5=afternoon, 22.0=night)
+    timeOfDay: 15.5,
     gpsTarget: null,
     credits: 350000,
     selectedId: 'supercar_apex_v10',
@@ -393,39 +443,52 @@
     absOn: true,
     tcsOn: true,
     camMode: 0,
-    camFov: 68,
-    camPos: [-5.5, 0, 2.0],
+    camFov: 64,
+    camPos: [-5.6, 0, 2.0],
     camRot: [0, 0, 0, 1],
     lookYaw: 0,
     lookPitch: 0,
     showroom: { orbitYaw: 35, orbitPitch: 14, zoom: 4.9, turntableYaw: 0, autoRotate: true, interior: false, interiorAlpha: 0 },
     input: { throttle: 0, brake: 0, steer: 0, handbrake: false, nitro: false },
     car: {
-      pos: [...CENTERLINE[0]], yawDeg: 0, pitchDeg: 0, rollDeg: 0, vx: 0, vy: 0, yawRate: 0,
+      pos: [0, 0, 0.04], yawDeg: 0, pitchDeg: 0, rollDeg: 0, vx: 0, vy: 0, yawRate: 0,
       speedMs: 0, rpm: 950, gear: 1, manualMode: false, turboBar: 0, nitro: 1.0, nitroActive: false,
       driftAngle: 0, drifting: false, driftScore: 0, steerSmoothed: 0, wheelSpin: [0, 0, 0, 0],
       headLow: false, headHigh: false, leftInd: false, rightInd: false, hazards: false, blinkTimer: 0, blinkOn: false,
-      integrity: 1.0
+      integrity: 1.0, offRoad: false
     },
     race: { lap: 1, totalLaps: 3, nextCp: 1, lapTime: 0, bestTime: 0, totalTime: 0, driftTarget: 2500 }
   };
 
+  function getActiveRoute() {
+    return RACE_ROUTES[sim.raceMode] || RACE_ROUTES.circuit;
+  }
+
   function resetTrackCar(spawnPos) {
-    const p0 = spawnPos || CENTERLINE[0];
-    const p1 = CENTERLINE[1];
+    const route = getActiveRoute();
+    const p0 = spawnPos || route[0];
+    const p1 = route[1] || [p0[0] + 50, p0[1], 0];
     const yaw = spawnPos ? 0 : Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) * RAD;
     Object.assign(sim.car, {
       pos: [p0[0], p0[1], 0.04], yawDeg: yaw, pitchDeg: 0, rollDeg: 0, vx: 0, vy: 0, yawRate: 0,
       speedMs: 0, rpm: 950, gear: 1, turboBar: 0, nitro: 1.0, nitroActive: false,
-      driftAngle: 0, drifting: false, driftScore: 0, steerSmoothed: 0, integrity: 1.0
+      driftAngle: 0, drifting: false, driftScore: 0, steerSmoothed: 0, integrity: 1.0, offRoad: false
     });
     sim.race = {
-      lap: 1, totalLaps: sim.raceMode === 'sprint' ? 1 : 3, nextCp: 1,
+      lap: 1, totalLaps: sim.raceMode === 'sprint' ? 1 : 3, nextCp: 1 % route.length,
       lapTime: 0, bestTime: 0, totalTime: 0, driftTarget: 2500
     };
-    sim.camPos = [p0[0] - Math.cos(yaw * DEG) * 5.5, p0[1] - Math.sin(yaw * DEG) * 5.5, 2.0];
+    sim.camPos = [p0[0] - Math.cos(yaw * DEG) * 5.6, p0[1] - Math.sin(yaw * DEG) * 5.6, 2.0];
   }
   resetTrackCar();
+
+  function isPointOnCityRoad(x, y) {
+    for (const s of CITY_STREETS) {
+      if (s.axis === 'x' && Math.abs(y - s.coord) <= s.halfWidth) return true;
+      if (s.axis === 'y' && Math.abs(x - s.coord) <= s.halfWidth) return true;
+    }
+    return false;
+  }
 
   function getStats(id) {
     const c = CATALOG.find(x => x.id === id) || CATALOG[0];
@@ -436,8 +499,8 @@
     const torque = c.torque * engMul;
     const topSpeed = (c.topSpeed + p.engStage * 12 + p.turboStage * 14 - aeroTopPenalty) / (p.finalDrive * 0.35 + 0.65);
     const zeroTo100 = clamp(c.zeroTo100 / Math.sqrt(engMul) / Math.sqrt(p.finalDrive), 1.7, 8.5);
-    const handling = clamp(68 + (c.grip - 1.1) * 65 + p.spoiler * 3.5 + p.bodyKit * 2.5 + p.suspStage * 2.5 + (p.tire === 3 ? 8 : 0), 30, 99);
-    const braking = clamp(65 + p.brakeStage * 7 + (c.grip - 1.1) * 35, 35, 99);
+    const handling = clamp(72 + (c.grip - 1.1) * 65 + p.spoiler * 3.5 + p.bodyKit * 2.5 + p.suspStage * 2.5 + (p.tire === 3 ? 8 : 0), 30, 99);
+    const braking = clamp(68 + p.brakeStage * 7 + (c.grip - 1.1) * 35, 35, 99);
     const weight = c.weight - (p.bodyKit === 3 ? 45 : 0) - (p.exhaust >= 2 ? 12 : 0);
     const pi = Math.round(c.pi + p.engStage * 22 + p.turboStage * 20 + p.tire * 4 + p.suspStage * 10);
     return { hp, torque, weight, topSpeed, zeroTo100, handling, braking, pi };
@@ -472,46 +535,78 @@
     const speed = Math.hypot(vFwd, vLat);
     sim.car.speedMs = speed;
 
-    const speedNorm = clamp(speed / 72, 0, 1);
-    sim.car.steerSmoothed = lerp(sim.car.steerSmoothed, rawSteer * lerp(1.0, 0.48, speedNorm), clamp(dt * 9.5, 0, 1));
+    // Realistic planted street steering sensitivity (smooth ramp, strong high-speed stability)
+    const speedNorm = clamp(speed / 78, 0, 1);
+    const speedSteerClamp = lerp(1.0, 0.24, Math.pow(speedNorm, 0.85));
+    const targetSteer = rawSteer * speedSteerClamp;
+    const steerRate = Math.abs(targetSteer) > 0.05 ? 4.8 : 8.2;
+    sim.car.steerSmoothed = moveTowards(sim.car.steerSmoothed, targetSteer, steerRate * dt);
 
     const canNitro = sim.input.nitro && sim.car.nitro > 0.02 && thr > 0.1;
     sim.car.nitroActive = canNitro;
     if (canNitro) sim.car.nitro = Math.max(0, sim.car.nitro - 0.22 * dt);
-    else sim.car.nitro = Math.min(1.0, sim.car.nitro + (sim.car.drifting ? 0.09 : 0.04) * dt);
+    else sim.car.nitro = Math.min(1.0, sim.car.nitro + (sim.car.drifting ? 0.07 : 0.04) * dt);
+
+    const onRoad = isPointOnCityRoad(sim.car.pos[0], sim.car.pos[1]);
+    sim.car.offRoad = !onRoad;
+    const surfaceGrip = onRoad ? wInfo.grip : wInfo.grip * 0.72;
 
     const maxSpeedMs = stats.topSpeed / 3.6;
-    const accelForce = (stats.hp * 745.7) / Math.max(8, speed + 8) / c.weight;
+    const accelForce = (stats.hp * 745.7) / Math.max(9, speed + 9) / c.weight;
     let ax = 0;
     if (thr > 0.05) {
-      ax += clamp(accelForce * thr * (canNitro ? 1.38 : 1.0) * (sim.tcsOn ? 0.94 : 1.0) * (0.55 + 0.45 * wInfo.grip), 0, 18.0) * (1 - clamp(speed / maxSpeedMs, 0, 0.98));
+      ax += clamp(accelForce * thr * (canNitro ? 1.38 : 1.0) * (0.60 + 0.40 * surfaceGrip), 0, 17.5) * (1 - clamp(speed / maxSpeedMs, 0, 0.98));
     }
-    if (brk > 0.05) ax -= brk * (vFwd > 0.8 ? (11.5 + p.brakeStage * 1.4) * wInfo.grip : 6.5);
-    if (hb && speed > 0.5) ax -= 5.2;
-    ax -= vFwd * (0.04 + 0.00055 * speed);
+    if (brk > 0.05) ax -= brk * (vFwd > 0.8 ? (12.8 + p.brakeStage * 1.4) * surfaceGrip : 6.8);
+    if (hb && speed > 0.5) ax -= 5.8;
+    ax -= vFwd * (onRoad ? 0.035 : 0.11 + 0.00055 * speed);
     vFwd = clamp(vFwd + ax * dt, -18, maxSpeedMs);
 
+    // Realistic lateral tire grip: high road adhesion unless handbrake or Drift Compound
     const steerAngleRad = sim.car.steerSmoothed * c.maxSteerDeg * DEG;
-    const targetYawRate = (speed > 0.5) ? (vFwd / c.wheelbase) * Math.tan(steerAngleRad) * (hb ? 1.35 : 0.92) : 0;
-    const gripFactor = (p.tire === 4 ? 0.82 : 1.0) * (hb ? 0.32 : (sim.tcsOn ? 1.0 : 0.85)) * wInfo.grip;
-    sim.car.yawRate = lerp(sim.car.yawRate, targetYawRate, clamp(dt * (hb ? 12 : 9), 0, 1));
+    const targetYawRate = (speed > 0.5) ? (vFwd / c.wheelbase) * Math.tan(steerAngleRad) * (hb ? 1.25 : 0.88) : 0;
+    const tireGripScale = (p.tire === 4 ? 0.72 : (p.tire === 3 ? 1.25 : 1.0)) * (c.grip / 1.25) * surfaceGrip;
+    sim.car.yawRate = lerp(sim.car.yawRate, targetYawRate, clamp(dt * (hb ? 9.5 : 11.5), 0, 1));
     sim.car.yawDeg = normAngle(sim.car.yawDeg + sim.car.yawRate * RAD * dt);
 
-    vLat += (-vFwd * sim.car.yawRate * (hb ? 0.52 : 0.24)) * dt;
-    vLat *= Math.exp(-dt * (hb ? 1.7 : 5.0 * gripFactor));
+    // High lateral damping (~10.5/s) eliminates unintentional ice-skating/drift!
+    const slipBuild = hb ? 0.44 : (p.tire === 4 ? 0.16 : 0.07);
+    vLat += (-vFwd * sim.car.yawRate * slipBuild) * dt;
+    const latDamp = hb ? 2.4 : (10.5 * tireGripScale * (sim.tcsOn ? 1.15 : 0.95));
+    vLat *= Math.exp(-dt * latDamp);
 
     const nYaw = sim.car.yawDeg * DEG;
     sim.car.vx = vFwd * Math.cos(nYaw) - vLat * Math.sin(nYaw);
     sim.car.vy = vFwd * Math.sin(nYaw) + vLat * Math.cos(nYaw);
-    sim.car.pos[0] += sim.car.vx * dt;
-    sim.car.pos[1] += sim.car.vy * dt;
+    sim.car.pos[0] = clamp(sim.car.pos[0] + sim.car.vx * dt, -CITY_LIMIT, CITY_LIMIT);
+    sim.car.pos[1] = clamp(sim.car.pos[1] + sim.car.vy * dt, -CITY_LIMIT, CITY_LIMIT);
     sim.car.pos[2] = 0.04;
 
-    sim.car.pitchDeg = lerp(sim.car.pitchDeg, clamp(-ax * 0.22, -4, 4), dt * 10);
-    sim.car.rollDeg = lerp(sim.car.rollDeg, clamp(vFwd * sim.car.yawRate * 0.28, -5, 5), dt * 10);
+    // Building collisions (solid architectural blocks!)
+    for (const blk of CITY_BLOCKS) {
+      if (blk.isPark) continue;
+      for (const b of blk.buildings) {
+        const hx = b.w * 0.5 + 1.15, hy = b.d * 0.5 + 1.15;
+        const dx = sim.car.pos[0] - b.x, dy = sim.car.pos[1] - b.y;
+        if (Math.abs(dx) < hx && Math.abs(dy) < hy) {
+          const ox = hx - Math.abs(dx), oy = hy - Math.abs(dy);
+          if (ox < oy) {
+            sim.car.pos[0] += dx > 0 ? ox : -ox;
+            sim.car.vx *= -0.35;
+          } else {
+            sim.car.pos[1] += dy > 0 ? oy : -oy;
+            sim.car.vy *= -0.35;
+          }
+          if (speed > 6) sim.car.integrity = Math.max(0.15, sim.car.integrity - 0.05);
+        }
+      }
+    }
+
+    sim.car.pitchDeg = lerp(sim.car.pitchDeg, clamp(-ax * 0.20, -3.5, 3.5), dt * 10);
+    sim.car.rollDeg = lerp(sim.car.rollDeg, clamp(vFwd * sim.car.yawRate * 0.22, -4.5, 4.5), dt * 10);
 
     sim.car.driftAngle = speed > 3 ? Math.atan2(vLat, Math.abs(vFwd) + 0.5) * RAD : 0;
-    sim.car.drifting = Math.abs(sim.car.driftAngle) > 10.5 && speed > 7.5;
+    sim.car.drifting = Math.abs(sim.car.driftAngle) > 12.0 && speed > 8.5;
     if (sim.car.drifting) sim.car.driftScore += Math.abs(sim.car.driftAngle) * speed * 0.12 * dt;
 
     if (!sim.car.manualMode) {
@@ -534,79 +629,83 @@
 
     for (let w = 0; w < 4; w++) sim.car.wheelSpin[w] = (sim.car.wheelSpin[w] + (vFwd / c.tireR) * dt) % (2 * Math.PI);
 
-    // Circuit barriers only active in closed race modes (not Free Roam!)
-    if (sim.raceMode !== 'freeroam') {
-      let minD2 = 1e12, closest = 0;
-      for (let i = 0; i < CENTERLINE.length; i++) {
-        const dx = sim.car.pos[0] - CENTERLINE[i][0], dy = sim.car.pos[1] - CENTERLINE[i][1];
-        const d2 = dx * dx + dy * dy;
-        if (d2 < minD2) { minD2 = d2; closest = i; }
-      }
-      const dist = Math.sqrt(minD2);
-      const maxR = TRACK_HW + 3.8;
-      if (dist > maxR) {
-        const nx = (CENTERLINE[closest][0] - sim.car.pos[0]) / dist;
-        const ny = (CENTERLINE[closest][1] - sim.car.pos[1]) / dist;
-        sim.car.pos[0] += nx * (dist - maxR);
-        sim.car.pos[1] += ny * (dist - maxR);
-        sim.car.vx *= 0.55; sim.car.vy *= 0.55;
-        sim.car.integrity = Math.max(0.15, sim.car.integrity - 0.04);
-      }
-    }
-
+    // City Route Checkpoints
+    const route = getActiveRoute();
     sim.race.lapTime += dt;
     sim.race.totalTime += dt;
-    const cp = CHECKPOINTS[sim.race.nextCp];
-    if (Math.hypot(sim.car.pos[0] - cp.pos[0], sim.car.pos[1] - cp.pos[1]) <= 16.0) {
+    const cp = route[sim.race.nextCp % route.length];
+    if (Math.hypot(sim.car.pos[0] - cp[0], sim.car.pos[1] - cp[1]) <= 18.0) {
       if (sim.race.nextCp === 0) {
         if (sim.race.bestTime === 0 || sim.race.lapTime < sim.race.bestTime) sim.race.bestTime = sim.race.lapTime;
         sim.race.lapTime = 0;
         sim.race.lap = Math.min(sim.race.totalLaps, sim.race.lap + 1);
       }
-      sim.race.nextCp = (sim.race.nextCp + 1) % CHECKPOINTS.length;
+      sim.race.nextCp = (sim.race.nextCp + 1) % route.length;
     }
 
-    // Update 5 AI / Multiplayer Rivals along circuit
+    // Update 5 Racing Rivals along the active City Route
     for (const ai of aiRivals) {
-      const tgt = CENTERLINE[(ai.idx + 3) % CENTERLINE.length];
+      const tgt = route[ai.wpIdx % route.length];
       const adx = tgt[0] - ai.pos[0], ady = tgt[1] - ai.pos[1];
-      if (Math.hypot(adx, ady) < 15) {
-        ai.idx = (ai.idx + 2) % CENTERLINE.length;
-        if (ai.idx < 2) ai.lap = Math.min(3, ai.lap + 1);
+      if (Math.hypot(adx, ady) < 16) {
+        ai.wpIdx = (ai.wpIdx + 1) % route.length;
+        if (ai.wpIdx === 0) ai.lap = Math.min(3, ai.lap + 1);
       }
       const tyaw = Math.atan2(ady, adx) * RAD;
-      ai.yawDeg = normAngle(ai.yawDeg + clamp(normAngle(tyaw - ai.yawDeg), -95 * dt, 95 * dt));
-      const spd = ai.speedMs * (0.7 + 0.3 * wInfo.grip);
+      ai.yawDeg = normAngle(ai.yawDeg + clamp(normAngle(tyaw - ai.yawDeg), -110 * dt, 110 * dt));
+      const spd = ai.speedMs * (0.72 + 0.28 * wInfo.grip);
       ai.pos[0] += Math.cos(ai.yawDeg * DEG) * spd * dt;
       ai.pos[1] += Math.sin(ai.yawDeg * DEG) * spd * dt;
       ai.spin = (ai.spin + (spd / 0.35) * dt) % (2 * Math.PI);
     }
 
+    // Update 20 Civilian City Traffic Cars + player collision check
+    for (const tc of trafficCars) {
+      const distToPlayer = Math.hypot(tc.pos[0] - sim.car.pos[0], tc.pos[1] - sim.car.pos[1]);
+      tc.braking = distToPlayer < 16.0;
+      const curSpd = tc.braking ? tc.speedMs * 0.25 : tc.speedMs;
+      tc.prog += tc.dir * curSpd * dt;
+      if (tc.prog > 430) tc.prog = -430;
+      if (tc.prog < -430) tc.prog = 430;
+      tc.pos[0] = tc.axis === 'x' ? tc.prog : (tc.laneCoord + tc.laneOffset);
+      tc.pos[1] = tc.axis === 'x' ? (tc.laneCoord - tc.laneOffset) : tc.prog;
+      tc.spin = (tc.spin + (curSpd / 0.34) * dt) % (2 * Math.PI);
+
+      // Traffic collision impulse
+      if (distToPlayer < 2.6) {
+        const nx = (sim.car.pos[0] - tc.pos[0]) / Math.max(0.1, distToPlayer);
+        const ny = (sim.car.pos[1] - tc.pos[1]) / Math.max(0.1, distToPlayer);
+        sim.car.pos[0] += nx * (2.6 - distToPlayer);
+        sim.car.pos[1] += ny * (2.6 - distToPlayer);
+        sim.car.vx = sim.car.vx * 0.45 + nx * 8.0;
+        sim.car.vy = sim.car.vy * 0.45 + ny * 8.0;
+        sim.car.integrity = Math.max(0.15, sim.car.integrity - 0.04);
+      }
+    }
+
     // Camera
     const carQ = quatFromYawPitchRoll(sim.car.pitchDeg, sim.car.yawDeg, sim.car.rollDeg);
     if (sim.camMode === 0) {
-      const distBack = 5.6 + speedNorm * 1.1 + (canNitro ? 0.5 : 0);
+      const distBack = 5.4 + speedNorm * 0.95 + (canNitro ? 0.45 : 0);
       const lookYawRad = (sim.car.yawDeg + sim.lookYaw) * DEG;
-      const ideal = [sim.car.pos[0] - Math.cos(lookYawRad) * distBack, sim.car.pos[1] - Math.sin(lookYawRad) * distBack, 2.05];
+      const ideal = [sim.car.pos[0] - Math.cos(lookYawRad) * distBack, sim.car.pos[1] - Math.sin(lookYawRad) * distBack, 1.98];
       sim.camPos = sim.camPos.map((v, idx) => lerp(v, ideal[idx], clamp(dt * 12, 0, 1)));
-      const dir = [sim.car.pos[0] - sim.camPos[0], sim.car.pos[1] - sim.camPos[1], 0.95 - sim.camPos[2]];
+      const dir = [sim.car.pos[0] - sim.camPos[0], sim.car.pos[1] - sim.camPos[1], 0.92 - sim.camPos[2]];
       sim.camRot = quatFromYawPitchRoll(Math.atan2(dir[2], Math.hypot(dir[0], dir[1])) * RAD, Math.atan2(dir[1], dir[0]) * RAD, 0);
-      sim.camFov = lerp(sim.camFov, 66 + speedNorm * 16 + (canNitro ? 8 : 0), dt * 10);
+      sim.camFov = lerp(sim.camFov, 64 + speedNorm * 15 + (canNitro ? 7 : 0), dt * 10);
     } else if (sim.camMode === 1) {
       const off = quatRotate(carQ, [-0.18, -0.36, 0.94]);
       sim.camPos = [sim.car.pos[0] + off[0], sim.car.pos[1] + off[1], sim.car.pos[2] + off[2]];
       sim.camRot = quatFromYawPitchRoll(sim.car.pitchDeg + sim.lookPitch, sim.car.yawDeg + sim.lookYaw, sim.car.rollDeg);
-      sim.camFov = 76 + speedNorm * 8;
+      sim.camFov = 74 + speedNorm * 8;
     } else if (sim.camMode === 2) {
       const off = quatRotate(carQ, [0.45, 0, 1.06]);
       sim.camPos = [sim.car.pos[0] + off[0], sim.car.pos[1] + off[1], sim.car.pos[2] + off[2]];
-      sim.camRot = carQ;
-      sim.camFov = 74 + speedNorm * 12;
+      sim.camRot = carQ; sim.camFov = 72 + speedNorm * 12;
     } else if (sim.camMode === 3) {
       const off = quatRotate(carQ, [2.15, 0, 0.44]);
       sim.camPos = [sim.car.pos[0] + off[0], sim.car.pos[1] + off[1], sim.car.pos[2] + off[2]];
-      sim.camRot = carQ;
-      sim.camFov = 84 + speedNorm * 14;
+      sim.camRot = carQ; sim.camFov = 82 + speedNorm * 14;
     } else {
       const t = performance.now() * 0.0005;
       sim.camPos = [sim.car.pos[0] + Math.cos(t) * 6.5, sim.car.pos[1] + Math.sin(t) * 6.5, 1.70];
@@ -647,14 +746,15 @@
     const sCamRot = quatFromYawPitchRoll(lerp(extPitch, -8, a), lerp(extYaw, sr.turntableYaw + 18, a), 0);
 
     const finishProps = [
-      { met: 0.72, rough: 0.14 }, { met: 0.15, rough: 0.78 }, { met: 0.38, rough: 0.42 },
-      { met: 0.78, rough: 0.15 }, { met: 0.96, rough: 0.06 }
-    ][p.finish] || { met: 0.72, rough: 0.14 };
+      { met: 0.74, rough: 0.13 }, { met: 0.15, rough: 0.78 }, { met: 0.38, rough: 0.42 },
+      { met: 0.80, rough: 0.14 }, { met: 0.96, rough: 0.06 }
+    ][p.finish] || { met: 0.74, rough: 0.13 };
 
-    const cp = CHECKPOINTS[sim.race.nextCp];
-    const targetPt = sim.gpsTarget || cp.pos;
+    const route = getActiveRoute();
+    const cp = route[sim.race.nextCp % route.length];
+    const targetPt = sim.gpsTarget || cp;
     const cpDist = Math.hypot(targetPt[0] - sim.car.pos[0], targetPt[1] - sim.car.pos[1]);
-    const prog = clamp(((sim.race.lap - 1) * 10 + (sim.race.nextCp === 0 ? 10 : sim.race.nextCp - 1)) / (sim.race.totalLaps * 10), 0, 1);
+    const prog = clamp(((sim.race.lap - 1) * route.length + sim.race.nextCp) / (sim.race.totalLaps * route.length), 0, 1);
 
     const aiList = aiRivals.map(ai => ({
       name: ai.name, car: ai.car, pos: ai.pos, rot: quatFromYawPitchRoll(0, ai.yawDeg, 0),
@@ -662,23 +762,23 @@
       wheels: [0, 1, 2, 3].map(() => ({ steer: 0, spin: ai.spin, susp: 0 }))
     }));
 
+    const trafficList = trafficCars.map(tc => ({
+      pos: tc.pos, rot: quatFromYawPitchRoll(0, tc.yawDeg, 0), color: tc.color, braking: tc.braking,
+      wheels: [0, 1, 2, 3].map(() => ({ steer: 0, spin: tc.spin, susp: 0 }))
+    }));
+
     return {
-      screen: sim.screen,
-      raceMode: sim.raceMode,
-      weather: sim.weather,
-      weatherProps: wInfo,
-      timeOfDay: sim.timeOfDay,
-      gpsTarget: sim.gpsTarget,
-      meshVersion: sim.meshVersion,
+      screen: sim.screen, raceMode: sim.raceMode, weather: sim.weather, weatherProps: wInfo,
+      timeOfDay: sim.timeOfDay, gpsTarget: sim.gpsTarget, meshVersion: sim.meshVersion,
       vehicle: {
         id: c.id, name: c.name, pos: sim.car.pos, rot: carQ,
         speedKmh, rpm: sim.car.rpm, redline: c.redline, gear: sim.car.gear,
         turboBar: sim.car.turboBar, nitro: sim.car.nitro, nitroActive: sim.car.nitroActive,
         driftAngle: sim.car.driftAngle, drifting: sim.car.drifting, driftScore: Math.round(sim.car.driftScore),
         steerWheelDeg: sim.car.steerSmoothed * 270, integrity: sim.car.integrity,
-        absOn: sim.absOn, tcsOn: sim.tcsOn,
+        offRoad: sim.car.offRoad, absOn: sim.absOn, tcsOn: sim.tcsOn,
         lighting: {
-          headLow: sim.car.headLow || sim.timeOfDay >= 19 || sim.timeOfDay <= 6, headHigh: sim.car.headHigh,
+          headLow: sim.car.headLow || sim.timeOfDay >= 18.0 || sim.timeOfDay <= 6.5, headHigh: sim.car.headHigh,
           brake: sim.input.brake > 0.05 || sim.input.handbrake, reverse: sim.car.gear === -1,
           leftBlink: (sim.car.leftInd || sim.car.hazards) && sim.car.blinkOn,
           rightBlink: (sim.car.rightInd || sim.car.hazards) && sim.car.blinkOn
@@ -686,13 +786,14 @@
         wheels: [0, 1, 2, 3].map(w => ({
           steer: w < 2 ? sim.car.steerSmoothed * c.maxSteerDeg : 0,
           spin: sim.car.wheelSpin[w], susp: 0, brakeGlow: sim.input.brake > 0.2 ? 0.7 : 0,
-          smoke: (w >= 2 && (sim.car.drifting || sim.input.handbrake) && sim.car.speedMs > 5) ? 60 : 0,
-          dust: 0, surface: 0, abs: sim.absOn && sim.input.brake > 0.4 && sim.car.speedMs > 4,
+          smoke: (w >= 2 && (sim.car.drifting || sim.input.handbrake) && sim.car.speedMs > 5) ? 65 : 0,
+          dust: (sim.car.offRoad && sim.car.speedMs > 4) ? 55 : 0,
+          surface: sim.car.offRoad ? 3 : 0,
+          abs: sim.absOn && sim.input.brake > 0.4 && sim.car.speedMs > 4,
           tcs: sim.tcsOn && sim.input.throttle > 0.8 && sim.car.speedMs < 12
         }))
       },
-      remote: aiList[0],
-      opponents: aiList,
+      remote: aiList[0], opponents: aiList, traffic: trafficList,
       camera: { mode: sim.camMode, fov: sim.camFov, pos: sim.camPos, rot: sim.camRot },
       hud: {
         speed: dispSpeed, unit: sim.useMph ? 'MPH' : 'KM/H',
@@ -702,24 +803,23 @@
         trans: sim.car.manualMode ? 'MANUAL' : 'AUTO',
         nitro: sim.car.nitro,
         posText: sim.raceMode === 'drift' ? `${Math.round(sim.car.driftScore)} PTS` : (sim.raceMode === 'freeroam' ? 'FREE ROAM' : '1st / 6'),
-        lapText: sim.raceMode === 'drift' ? `TARGET ${sim.race.driftTarget}` : (sim.raceMode === 'freeroam' ? 'OPEN WORLD' : `LAP ${sim.race.lap} / ${sim.race.totalLaps}`),
+        lapText: sim.raceMode === 'drift' ? `TARGET ${sim.race.driftTarget}` : (sim.raceMode === 'freeroam' ? 'CITY OPEN WORLD' : `LAP ${sim.race.lap} / ${sim.race.totalLaps}`),
         lapTime: fmtTime(sim.race.lapTime),
         bestTime: sim.race.bestTime > 0 ? fmtTime(sim.race.bestTime) : '--:--.---',
         totalTime: fmtTime(sim.race.totalTime),
-        cpText: sim.gpsTarget ? 'GPS WAYPOINT' : `CP ${sim.race.nextCp + 1} / 10`,
-        cpDist, cpBearing: 0,
-        progress: prog, progressText: `${Math.round(prog * 100)}%`, nextCP: targetPt
+        cpText: sim.gpsTarget ? 'GPS WAYPOINT' : `CP ${sim.race.nextCp + 1} / ${route.length}`,
+        cpDist, cpBearing: 0, progress: prog, progressText: `${Math.round(prog * 100)}%`, nextCP: targetPt
       },
       audio: {
         engineHz: (sim.car.rpm / 60) * 1.4, engineGain: clamp(0.25 + (sim.car.rpm / c.redline) * 0.55, 0.2, 0.9),
         turboHz: lerp(1600, 4800, clamp(sim.car.turboBar / 1.6, 0, 1)), turboGain: clamp(sim.car.turboBar * 0.35, 0, 0.5),
-        screechGain: (sim.car.drifting || (sim.input.handbrake && sim.car.speedMs > 5)) ? 0.55 : 0,
-        screechPitch: 1.0, wind: clamp((speedKmh - 80) / 260, 0, 0.4), gravel: 0,
+        screechGain: (sim.car.drifting || (sim.input.handbrake && sim.car.speedMs > 5)) ? 0.50 : 0,
+        screechPitch: 1.0, wind: clamp((speedKmh - 80) / 260, 0, 0.4), gravel: sim.car.offRoad ? 0.45 : 0,
         nitro: sim.car.nitroActive ? 0.6 : 0, bov: 0, backfire: 0
       },
       effects: {
         nitroLen: sim.car.nitroActive ? 0.65 : 0, nitroInt: sim.car.nitroActive ? 0.95 : 0,
-        backfire: 0, speedLines: clamp((speedKmh - 160) / 180 + (sim.car.nitroActive ? 0.35 : 0), 0, 1),
+        backfire: 0, speedLines: clamp((speedKmh - 170) / 180 + (sim.car.nitroActive ? 0.35 : 0), 0, 1),
         skids: [], sparks: []
       },
       appearance: {
@@ -751,12 +851,7 @@
     if (a === 'setRaceMode') {
       sim.raceMode = body.mode || 'circuit';
       sim.screen = 'drive';
-      const reg = WORLD_REGIONS.find(r =>
-        (sim.raceMode === 'drift' && r.id === 'docks') ||
-        (sim.raceMode === 'sprint' && r.id === 'downtown') ||
-        (sim.raceMode === 'timetrial' && r.id === 'alpine') ||
-        (sim.raceMode === 'freeroam' && r.id === 'coastal'));
-      resetTrackCar(reg ? reg.pos : null);
+      resetTrackCar(null);
       return { ok: true };
     }
     if (a === 'setWeather') { if (WEATHER_PRESETS[body.weather]) sim.weather = body.weather; return { ok: true }; }
@@ -831,16 +926,20 @@
     handle(path, opts) {
       const body = opts && opts.body ? JSON.parse(opts.body) : {};
       if (path === '/api/world') {
+        const route = getActiveRoute();
         return {
-          trackHalfWidth: TRACK_HW, centerline: CENTERLINE, worldRoads: WORLD_ROADS,
-          regions: WORLD_REGIONS, checkpoints: CHECKPOINTS,
+          cityStreets: CITY_STREETS,
+          cityBlocks: CITY_BLOCKS,
+          raceRoutes: RACE_ROUTES,
+          centerline: route,
+          regions: WORLD_REGIONS,
+          checkpoints: route.map((pos, index) => ({ index, pos })),
           catalog: CATALOG.map(c => ({ ...c, ...getStats(c.id) }))
         };
       }
       if (path.startsWith('/api/mesh')) {
         const car = CATALOG.find(x => x.id === sim.selectedId) || CATALOG[0];
-        const target = path.includes('remote') ? 'remote' : 'player';
-        const chosen = target === 'remote' ? CATALOG[1] : car;
+        const chosen = path.includes('remote') ? CATALOG[1] : car;
         return buildVehicleMeshPayload(chosen, profiles[chosen.id], sim.meshVersion);
       }
       if (path === '/api/state') return buildStatePayload();

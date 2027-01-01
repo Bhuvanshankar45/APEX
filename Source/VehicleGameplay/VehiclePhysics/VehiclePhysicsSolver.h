@@ -26,7 +26,7 @@ struct FVehicleAssistsConfig
     bool bABSEnabled = true;
     bool bTCSEnabled = true;
     bool bDriftStabilityAssist = true;
-    float SpeedSensitiveSteering = 0.55f; // [0..1] reduces twitchy steering at high speed
+    float SpeedSensitiveSteering = 0.68f; // [0..1] keeps steering planted & realistic at high speed
 };
 
 struct FVehiclePhysicsEvents
