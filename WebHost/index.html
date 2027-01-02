@@ -21,25 +21,29 @@
       <span class="badge career-pill" id="careerBadge">LVL 1 · $350,000</span>
     </div>
     <div class="top-actions">
+      <button id="btnOpenMenu" class="nav-btn">MENU [TAB]</button>
       <button id="btnModeDrive" class="nav-btn active">DRIVE</button>
-      <button id="btnMissions" class="nav-btn mission-nav-btn">MISSIONS</button>
+      <button id="btnOnFootHud" class="nav-btn">EXIT/ENTER [F]</button>
+      <button id="btnMissions" class="nav-btn mission-nav-btn">STORY (22)</button>
       <button id="btnRaceModes" class="nav-btn">RACE MODES</button>
       <button id="btnRankings" class="nav-btn">CAR RANKINGS</button>
-      <button id="btnControlsModal" class="nav-btn">⚙ CONTROLS</button>
+      <button id="btnControlsModal" class="nav-btn">⚙ SETTINGS</button>
       <button id="btnWorldMap" class="nav-btn">WORLD MAP [M]</button>
       <button id="btnImportGlbTop" class="nav-btn" title="Load a Blender-exported .glb 3D car model">IMPORT .GLB</button>
       <input type="file" id="glbFileInput" accept=".glb" class="hidden" />
       <button id="btnModeGarage" class="nav-btn">3D GARAGE</button>
       <select id="weatherSelect" class="nav-select" title="Dynamic Weather">
-        <option value="Clear">☀ Clear</option>
+        <option value="Clear">☀ Sunny</option>
+        <option value="Cloudy">☁ Cloudy</option>
         <option value="LightRain">🌧 Rain</option>
         <option value="Thunderstorm">⛈ Storm</option>
         <option value="Snow">❄ Snow</option>
         <option value="Fog">🌫 Fog</option>
       </select>
       <select id="timeSelect" class="nav-select" title="Time of Day">
-        <option value="15.5">Day</option>
         <option value="6.5">Sunrise</option>
+        <option value="9.0">Morning</option>
+        <option value="15.5" selected>Afternoon</option>
         <option value="18.5">Sunset</option>
         <option value="22.5">Night</option>
       </select>
@@ -48,6 +52,25 @@
       <button id="btnCamCycle" class="nav-btn">CAM: CHASE [C]</button>
     </div>
   </header>
+
+  <!-- CINEMATIC LIVE-3D GTA MAIN MENU -->
+  <div id="mainMenuOverlay" class="main-menu-overlay">
+    <div class="main-menu-panel glass-panel">
+      <div class="menu-eyebrow">OPEN-WORLD DRIVING &amp; STORY EXPERIENCE</div>
+      <h1 class="menu-title">APEX HORIZON</h1>
+      <p class="menu-sub">Downtown Skyscrapers · Connected Brazil Highways · 22 Story Missions · On-Foot &amp; Police Pursuits</p>
+      <div id="menuCareerLine" class="menu-career">LVL 1 · $1,250,000 · Story 0/22 · Garages 1/4</div>
+      <div class="menu-btn-stack">
+        <button id="menuFreeRoamBtn" class="menu-card-btn primary">▶ ENTER CITY FREE ROAM</button>
+        <button id="menuStoryBtn" class="menu-card-btn">★ STORY MODE (22 MISSIONS)</button>
+        <button id="menuRacesBtn" class="menu-card-btn">🏁 RACE EVENTS (6 MODES)</button>
+        <button id="menuGarageBtn" class="menu-card-btn">🔧 3D GARAGE &amp; DEALERSHIP</button>
+        <button id="menuMapBtn" class="menu-card-btn">🗺 WORLD MAP &amp; GPS</button>
+        <button id="menuSettingsBtn" class="menu-card-btn">⚙ SETTINGS (GRAPHICS · AUDIO · CONTROLS)</button>
+      </div>
+      <div class="menu-controls-footer">WASD Drive/Walk · Space Handbrake · Shift Nitro/Sprint · F Exit/Enter · G Horn · Tab Menu</div>
+    </div>
+  </div>
 
   <!-- RACING HUD -->
   <div id="driveHud">
@@ -69,10 +92,17 @@
       <div class="progress-track"><div class="progress-fill" id="hudProgressBar"></div></div>
       <div class="wanted-row">
         <span id="wantedStarsHud" class="wanted-stars">☆☆☆☆☆</span>
+        <span id="wantedStateHud" class="wanted-state"></span>
         <span id="fuelDistHud" class="fuel-dist">⛽ 0m</span>
         <button id="btnEmergencyFuel" class="mini-btn">+$250 FUEL</button>
       </div>
       <div class="standings-mini" id="standingsMini"></div>
+    </div>
+
+    <div id="interactPromptHud" class="interact-prompt glass-panel hidden">[F] Step Out On Foot</div>
+    <div id="dialogueBannerHud" class="dialogue-banner glass-panel hidden">
+      <div class="dialogue-contact" id="dialogueContact">Tío Marco</div>
+      <div class="dialogue-text" id="dialogueText">Rafa, welcome back to São Paulo.</div>
     </div>
 
     <!-- Mini-map -->
@@ -239,17 +269,25 @@
     </div>
   </div>
 
-  <!-- OPEN WORLD MISSIONS MODAL -->
+  <!-- STORY MODE & 22 OPEN WORLD MISSIONS MODAL -->
   <div id="missionsModal" class="modal-backdrop hidden">
-    <div class="modal-card glass-panel">
+    <div class="modal-card glass-panel world-map-card">
       <div class="modal-head">
-        <h2>OPEN WORLD MISSIONS &amp; CONTRACTS</h2>
+        <h2>STORY MODE — RAFAEL SILVA CAMPAIGN (22 MISSIONS)</h2>
         <div class="row-inline">
+          <select id="storyChapterFilter" class="nav-select">
+            <option value="ALL">All 8 Chapters (22 Missions)</option>
+            <option value="1">Chapter 1–2 (Paulista &amp; Santos)</option>
+            <option value="3">Chapter 3–4 (Heists &amp; Off-Road)</option>
+            <option value="5">Chapter 5–6 (Highways &amp; Racing)</option>
+            <option value="7">Chapter 7–8 (Manhunt &amp; Finale)</option>
+          </select>
           <span class="map-hint" id="careerStatsSummary">Level 1 Driver · 0 Wins · 0 Missions</span>
           <button id="btnCloseMissions" class="mini-btn">✕ CLOSE</button>
         </div>
       </div>
-      <div id="missionsGrid" class="modes-grid"></div>
+      <div id="achievementsStrip" class="achievements-strip"></div>
+      <div id="missionsGrid" class="modes-grid missions-scroll"></div>
     </div>
   </div>
 
@@ -318,14 +356,37 @@
     </div>
   </div>
 
-  <!-- STEERING SENSITIVITY & DRIVING CONTROLS MODAL -->
+  <!-- GRAPHICS, AUDIO & DRIVING CONTROLS SETTINGS MODAL -->
   <div id="controlsModal" class="modal-backdrop hidden">
     <div class="modal-card glass-panel controls-card">
       <div class="modal-head">
-        <h2>STEERING SENSITIVITY &amp; BRAKE CONTROLS</h2>
+        <h2>SETTINGS — GRAPHICS, AUDIO &amp; DRIVING CONTROLS</h2>
         <button id="btnCloseControls" class="mini-btn">✕ SAVE &amp; CLOSE</button>
       </div>
       <div class="controls-grid">
+        <div class="ctrl-item">
+          <label>Graphics Quality Preset (LOD, Shadows, Bloom &amp; Motion Blur)</label>
+          <select id="settingQuality" class="nav-select">
+            <option value="Low">Low (Fastest FPS · No Shadows/Bloom)</option>
+            <option value="Medium">Medium (Balanced · 1080p Scale)</option>
+            <option value="High" selected>High (AAA · PCF Shadows, AO &amp; Motion Blur)</option>
+            <option value="Ultra">Ultra (Max Draw Distance · Full 2x Retina)</option>
+          </select>
+        </div>
+        <div class="ctrl-item audio-vol-grid">
+          <div>
+            <label>Engine &amp; Exhaust (<span id="lblEngineVol">75</span>%)</label>
+            <input type="range" id="settingEngineVol" min="0" max="1" step="0.05" value="0.75" />
+          </div>
+          <div>
+            <label>Music / Radio (<span id="lblMusicVol">40</span>%)</label>
+            <input type="range" id="settingMusicVol" min="0" max="1" step="0.05" value="0.40" />
+          </div>
+          <div>
+            <label>City / Sirens / Weather (<span id="lblEnvVol">70</span>%)</label>
+            <input type="range" id="settingEnvVol" min="0" max="1" step="0.05" value="0.70" />
+          </div>
+        </div>
         <div class="ctrl-item">
           <label>Steering Sensitivity (<span id="lblCtrlSteerSens">0.55</span>x)</label>
           <input type="range" id="ctrlSteerSens" min="0.20" max="1.20" step="0.05" value="0.55" />
@@ -396,6 +457,8 @@
         <select id="compareSelect"></select>
       </div>
       <div id="compareDeltas" class="compare-deltas"></div>
+      <h4>SAFEHOUSE GARAGES &amp; PROPERTIES</h4>
+      <div id="garagePropertiesList" class="properties-list"></div>
     </aside>
 
     <aside class="garage-right glass-panel">
@@ -424,6 +487,13 @@
           <option value="1">Street Aero ($4,500)</option>
           <option value="2">Widebody GT ($11,000)</option>
           <option value="3">Track Carbon ($18,500)</option>
+        </select>
+        <label>Front Bumper &amp; Splitter</label>
+        <select id="bumperSelect">
+          <option value="0">Factory Bumper</option>
+          <option value="1">Sport Air Curtain ($2,400)</option>
+          <option value="2">GT Carbon Canards ($6,200)</option>
+          <option value="3">Armored Baja Bullbar ($9,500)</option>
         </select>
         <label>Spoiler / Wing</label>
         <select id="spoilerSelect">

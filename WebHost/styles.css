@@ -288,4 +288,64 @@ html, body {
 .ctrl-item label { font-size: 13px; font-weight: 700; color: #eef3fb; }
 .ctrl-item small { font-size: 11px; color: #9cb0cc; }
 .ctrl-toggle-row { flex-direction: row; align-items: center; justify-content: space-between; }
+
+/* GTA Main Menu, Dialogue, Prompts, Story Filter, Audio & Properties */
+.main-menu-overlay {
+  position: fixed; inset: 0; z-index: 35; pointer-events: none;
+  display: flex; align-items: center; padding: 70px 36px 24px;
+  background: linear-gradient(90deg, rgba(4, 8, 16, 0.86) 0%, rgba(4, 8, 16, 0.45) 42%, rgba(4, 8, 16, 0.05) 100%);
+}
+.main-menu-panel {
+  pointer-events: auto; width: 410px; max-width: 92vw; padding: 24px;
+  border-color: rgba(0, 216, 255, 0.35); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
+.menu-eyebrow { font-size: 10px; letter-spacing: 0.16em; font-weight: 800; color: #38bdf8; margin-bottom: 6px; }
+.menu-title { font-size: 36px; font-weight: 900; letter-spacing: 0.08em; color: #ffffff; margin-bottom: 6px; }
+.menu-sub { font-size: 12px; color: #a8bbd6; line-height: 1.45; margin-bottom: 12px; }
+.menu-career {
+  font-size: 12px; font-weight: 700; color: #34d399; padding: 8px 10px; border-radius: 7px;
+  background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.35); margin-bottom: 14px;
+}
+.menu-btn-stack { display: flex; flex-direction: column; gap: 8px; }
+.menu-card-btn {
+  width: 100%; text-align: left; padding: 12px 14px; border-radius: 9px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #eef3fb; font-size: 13px; font-weight: 800; letter-spacing: 0.05em; transition: 0.18s;
+}
+.menu-card-btn:hover { transform: translateX(4px); border-color: #38bdf8; background: rgba(56, 189, 248, 0.18); }
+.menu-card-btn.primary { background: linear-gradient(135deg, rgba(14, 165, 233, 0.42), rgba(16, 185, 129, 0.38)); border-color: #38bdf8; }
+.menu-controls-footer { font-size: 10px; color: #8da2be; margin-top: 14px; line-height: 1.4; }
+
+.interact-prompt {
+  position: fixed; bottom: 138px; left: 50%; transform: translateX(-50%);
+  padding: 9px 18px; z-index: 22; font-size: 13px; font-weight: 800; letter-spacing: 0.04em;
+  color: #7ae9ff; border-color: rgba(0, 216, 255, 0.55);
+}
+.dialogue-banner {
+  position: fixed; bottom: 86px; left: 50%; transform: translateX(-50%);
+  width: 560px; max-width: calc(100vw - 40px); padding: 12px 16px; z-index: 23;
+  border-color: rgba(255, 213, 79, 0.5); background: rgba(8, 12, 22, 0.88);
+}
+.dialogue-contact { font-size: 11px; font-weight: 900; letter-spacing: 0.08em; color: #ffd54f; text-transform: uppercase; margin-bottom: 3px; }
+.dialogue-text { font-size: 13px; color: #f1f5f9; line-height: 1.4; }
+
+.wanted-state { font-size: 10px; font-weight: 900; letter-spacing: 0.08em; }
+.wanted-state.pursuit { color: #ff5252; }
+.wanted-state.searching { color: #38bdf8; }
+.missions-scroll { max-height: 410px; overflow-y: auto; padding-right: 4px; }
+.achievements-strip {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px;
+}
+.ach-pill {
+  font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 99px;
+  background: rgba(255,255,255,0.06); color: #7c90aa; border: 1px solid rgba(255,255,255,0.1);
+}
+.ach-pill.unlocked { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.5); }
+.audio-vol-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.audio-vol-grid input { width: 100%; }
+.properties-list { display: flex; flex-direction: column; gap: 5px; font-size: 11px; }
+.prop-item {
+  display: flex; justify-content: space-between; align-items: center; padding: 6px 8px;
+  border-radius: 6px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
+}
 .car-thumb { width: 52px; height: 34px; object-fit: cover; border-radius: 5px; border: 1px solid rgba(255,255,255,0.2); margin-right: 8px; flex-shrink: 0; }
