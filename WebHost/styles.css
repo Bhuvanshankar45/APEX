@@ -263,4 +263,29 @@ html, body {
   border: 1px solid rgba(56, 189, 248, 0.35); color: #eef3fb; font-size: 12px; outline: none;
 }
 .region-list-inner { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; flex: 1; }
+
+/* Fuel, Brakes, Wanted Stars & Controls Modal */
+.fuel-fill { background: linear-gradient(90deg, #ff5252, #ffb300 45%, #00e676); }
+.gas-fill { background: linear-gradient(90deg, #00e676, #00e5ff); }
+.brake-fill { background: linear-gradient(90deg, #ff6d00, #ff1744); }
+.pedal-dual { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.brake-btn { border-color: rgba(255, 82, 82, 0.65); color: #ff8a80; }
+.brake-btn.active { background: rgba(255, 23, 68, 0.35); color: #fff; border-color: #ff1744; }
+.wanted-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  margin-top: 7px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.1);
+  font-size: 11px;
+}
+.wanted-stars { color: #ffd54f; font-size: 14px; letter-spacing: 2px; font-weight: 900; }
+.wanted-stars.hot { color: #ff5252; text-shadow: 0 0 10px rgba(255, 82, 82, 0.75); }
+.fuel-dist { color: #ffca28; font-weight: 700; font-size: 11px; }
+.controls-card { max-width: 620px; }
+.controls-grid { display: flex; flex-direction: column; gap: 14px; }
+.ctrl-item {
+  display: flex; flex-direction: column; gap: 5px; padding: 10px 12px;
+  border-radius: 8px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
+}
+.ctrl-item label { font-size: 13px; font-weight: 700; color: #eef3fb; }
+.ctrl-item small { font-size: 11px; color: #9cb0cc; }
+.ctrl-toggle-row { flex-direction: row; align-items: center; justify-content: space-between; }
 .car-thumb { width: 52px; height: 34px; object-fit: cover; border-radius: 5px; border: 1px solid rgba(255,255,255,0.2); margin-right: 8px; flex-shrink: 0; }

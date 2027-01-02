@@ -25,6 +25,7 @@
       <button id="btnMissions" class="nav-btn mission-nav-btn">MISSIONS</button>
       <button id="btnRaceModes" class="nav-btn">RACE MODES</button>
       <button id="btnRankings" class="nav-btn">CAR RANKINGS</button>
+      <button id="btnControlsModal" class="nav-btn">⚙ CONTROLS</button>
       <button id="btnWorldMap" class="nav-btn">WORLD MAP [M]</button>
       <button id="btnImportGlbTop" class="nav-btn" title="Load a Blender-exported .glb 3D car model">IMPORT .GLB</button>
       <input type="file" id="glbFileInput" accept=".glb" class="hidden" />
@@ -66,6 +67,11 @@
         <span id="hudProgressText">0%</span>
       </div>
       <div class="progress-track"><div class="progress-fill" id="hudProgressBar"></div></div>
+      <div class="wanted-row">
+        <span id="wantedStarsHud" class="wanted-stars">☆☆☆☆☆</span>
+        <span id="fuelDistHud" class="fuel-dist">⛽ 0m</span>
+        <button id="btnEmergencyFuel" class="mini-btn">+$250 FUEL</button>
+      </div>
       <div class="standings-mini" id="standingsMini"></div>
     </div>
 
@@ -89,6 +95,8 @@
       <button id="btnRightInd" class="mini-btn">▶ [X]</button>
       <button id="btnABS" class="mini-btn active">ABS</button>
       <button id="btnTCS" class="mini-btn active">TCS</button>
+      <button id="btnHoldBrake" class="mini-btn brake-btn">BRAKE [S]</button>
+      <button id="btnHoldHandbrake" class="mini-btn">HB [SPC]</button>
       <button id="btnSpeedUnit" class="mini-btn">KM/H</button>
       <button id="btnRepair" class="mini-btn">REPAIR</button>
       <button id="btnReset" class="mini-btn">RESET [R]</button>
@@ -126,6 +134,19 @@
         <label>NITRO</label>
         <div class="meter-track"><div class="meter-fill nitro-fill" id="hudNitroBar"></div></div>
         <span id="hudBoostVal">0.0 bar</span>
+      </div>
+      <div class="meter-row">
+        <label>FUEL</label>
+        <div class="meter-track"><div class="meter-fill fuel-fill" id="hudFuelBar"></div></div>
+        <span id="hudFuelVal">100%</span>
+      </div>
+      <div class="meter-row pedal-row">
+        <label>PEDALS</label>
+        <div class="pedal-dual">
+          <div class="meter-track"><div class="meter-fill gas-fill" id="hudThrottleBar"></div></div>
+          <div class="meter-track"><div class="meter-fill brake-fill" id="hudBrakeBar"></div></div>
+        </div>
+        <span id="hudBrakeState">READY</span>
       </div>
       <div class="status-pills">
         <span class="pill" id="pillABS">ABS</span>
@@ -236,12 +257,11 @@
   <div id="worldMapModal" class="modal-backdrop hidden">
     <div class="modal-card world-map-card glass-panel">
       <div class="modal-head">
-        <h2>BRASIL HORIZON — WORLD MAP (5,570 BRAZIL CITIES)</h2>
+        <h2>BRASIL HORIZON — WORLD MAP (INTER-CITY HIGHWAYS)</h2>
         <div class="row-inline">
           <button id="btnViewBrazil" class="mini-btn active">BRAZIL MAP (5,570)</button>
-          <button id="btnViewStreets" class="mini-btn">CITY STREETS</button>
-          <button id="btnMapModeSpawn" class="mini-btn active">CLICK: SPAWN HERE</button>
-          <button id="btnMapModeGps" class="mini-btn">CLICK: SET GPS</button>
+          <button id="btnViewStreets" class="mini-btn">HIGHWAY NETWORK</button>
+          <span class="map-hint">Click any city or road to set GPS route</span>
           <button id="btnImportGeoJson" class="mini-btn" title="Import OpenStreetMap .geojson roads of any Brazilian city">IMPORT .GEOJSON</button>
           <input type="file" id="geoJsonFileInput" accept=".geojson,.json" class="hidden" />
           <button id="btnCloseMap" class="mini-btn">✕ CLOSE [M]</button>
@@ -294,6 +314,37 @@
           </thead>
           <tbody id="rankingsBody"></tbody>
         </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEERING SENSITIVITY & DRIVING CONTROLS MODAL -->
+  <div id="controlsModal" class="modal-backdrop hidden">
+    <div class="modal-card glass-panel controls-card">
+      <div class="modal-head">
+        <h2>STEERING SENSITIVITY &amp; BRAKE CONTROLS</h2>
+        <button id="btnCloseControls" class="mini-btn">✕ SAVE &amp; CLOSE</button>
+      </div>
+      <div class="controls-grid">
+        <div class="ctrl-item">
+          <label>Steering Sensitivity (<span id="lblCtrlSteerSens">0.55</span>x)</label>
+          <input type="range" id="ctrlSteerSens" min="0.20" max="1.20" step="0.05" value="0.55" />
+          <small>Lower values give calmer, heavier highway steering with zero twitchiness.</small>
+        </div>
+        <div class="ctrl-item">
+          <label>Steering Smoothness Curve (<span id="lblCtrlSteerLin">1.85</span>)</label>
+          <input type="range" id="ctrlSteerLin" min="1.00" max="2.50" step="0.05" value="1.85" />
+          <small>Higher curve softens center steering input while preserving full lock on sharp turns.</small>
+        </div>
+        <div class="ctrl-item">
+          <label>Brake Stopping Power (<span id="lblCtrlBrakePow">1.22</span>x)</label>
+          <input type="range" id="ctrlBrakePow" min="0.60" max="1.80" step="0.05" value="1.22" />
+          <small>Controls hydraulic disc bite on S / ↓ / BRK button before reverse engages.</small>
+        </div>
+        <div class="ctrl-item ctrl-toggle-row">
+          <label><input type="checkbox" id="ctrlStability" checked /> Active Stability Assist (Anti-Spin Yaw Control)</label>
+          <button id="btnControlsReset" class="mini-btn">RESET DEFAULTS</button>
+        </div>
       </div>
     </div>
   </div>

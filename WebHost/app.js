@@ -519,14 +519,14 @@
 
   const skyDomeMesh = makeSkySphere();
   const unitBoxMesh = makeBoxMesh(0, 0, 0, 0.5, 0.5, 0.5);
-  const floorMesh = makeBoxMesh(0, 0, -0.05, 2200, 2200, 0.05);
+  const floorMesh = makeBoxMesh(0, 0, -0.05, 3600, 3600, 0.05);
   const shadowMesh = makeBoxMesh(0, 0, 0.025, 2.25, 0.96, 0.005);
   const turntableMesh = makeBoxMesh(0, 0, -0.04, 3.0, 3.0, 0.04);
 
-  // ---- City Environment & Traffic Signals ----
+  // ---- City Environment, Highways, Petrol Bunks & Traffic Signals ----
   let worldData = null;
   let brazilMapData = null;
-  let mapViewMode = 'brazil'; // 'brazil' (27 States & 5,570 Cities) or 'streets' (Local Avenues)
+  let mapViewMode = 'brazil'; // 'brazil' (27 States & 5,570 Cities) or 'streets' (Inter-City Highways)
   let cityRoadMesh=null, cityDashesMesh=null, cityYellowMesh=null, cityCrosswalkMesh=null;
   let citySidewalkMesh=null, cityParkMesh=null, cityTreeTrunkMesh=null, cityTreeLeafMesh=null;
   let cityLampPoleMesh=null, cityLampBulbMesh=null, signalGreenMesh=null, signalRedMesh=null;
@@ -534,10 +534,11 @@
   let cityMountainMesh=null, cityPierMesh=null, cityYachtMesh=null, cityPalmLeafMesh=null, cityBridgeMesh=null;
   let cityAwningRedMesh=null, cityAwningTealMesh=null, cityAwningAmberMesh=null, cityPropsMesh=null, cityShopSignMesh=null;
   let cityLandmarkWhiteMesh=null;
+  let bunkCanopyMesh=null, bunkSignMesh=null, bunkPadMesh=null, bunkPumpMesh=null;
   let buildingGroups = [], cpMeshes = [];
   let playerMeshes=null, remoteMeshes=null, garageCarMesh=null, loadedMeshVersion=-1;
   const customGlbChassisByVehicle = {};
-  const smokeParticles=[], dustParticles=[], airStreaks=[], rainDrops=[];
+  const smokeParticles=[], dustParticles=[], airStreaks=[], rainDrops=[], skidMarks=[];
   for (let i=0; i<260; i++) rainDrops.push({ x:Math.random(), y:Math.random(), l:14+Math.random()*20, s:0.7+Math.random()*0.7 });
 
   function buildCityMeshes(world) {
@@ -548,7 +549,7 @@
     const bhV=[],bhN=[],bhT=[], ocV=[],ocN=[],ocT=[], nsV=[],nsN=[],nsT=[];
     const mtV=[],mtN=[],mtT=[], prV=[],prN=[],prT=[], ytV=[],ytN=[],ytT=[], plV=[],plN=[],plT=[], brV=[],brN=[],brT=[];
     const awRV=[],awRN=[],awRT=[], awTV=[],awTN=[],awTT=[], awAV=[],awAN=[],awAT=[], prpV=[],prpN=[],prpT=[], ssnV=[],ssnN=[],ssnT=[];
-    const lmV=[],lmN=[],lmT=[];
+    const lmV=[],lmN=[],lmT=[], bcV=[],bcN=[],bcT=[], bsV=[],bsN=[],bsT=[], bpV=[],bpN=[],bpT=[], bpuV=[],bpuN=[],bpuT=[];
 
     const pushQuad = (vA, nA, tA, a0, a1, a2, a3) => {
       const b = vA.length / 3; vA.push(...a0, ...a1, ...a2, ...a3);
@@ -594,18 +595,66 @@
       }
     }
 
-    // Intersections: Zebra Crosswalks + Traffic Signal Gantries across full 9x9 Brazil Grid
-    const avs = [-640, -480, -320, -160, 0, 160, 320, 480, 640];
-    for (const ix of avs) {
-      for (const iy of avs) {
-        for (let k=-6; k<=6; k+=2.2) {
-          pushQuad(cV,cN,cT, [ix+12, iy+k-0.4, 0.026], [ix+15.5, iy+k-0.4, 0.026], [ix+15.5, iy+k+0.4, 0.026], [ix+12, iy+k+0.4, 0.026]);
-          pushQuad(cV,cN,cT, [ix-15.5, iy+k-0.4, 0.026], [ix-12, iy+k-0.4, 0.026], [ix-12, iy+k+0.4, 0.026], [ix-15.5, iy+k+0.4, 0.026]);
+    // Inter-City Multi-Lane Highways (Via Dutra, Anchieta, Rio-Santos, Bandeirantes, Régis Bittencourt, BR-040, BR-381, BR-050)
+    for (const hw of (world.highways || [])) {
+      const pts = hw.pts || [], hwW = hw.halfWidth || 12.5;
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+        if (len < 1) continue;
+        const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+        pushQuad(rV,rN,rT, [a[0]-nx*hwW, a[1]-ny*hwW, 0.016], [b[0]-nx*hwW, b[1]-ny*hwW, 0.016], [b[0]+nx*hwW, b[1]+ny*hwW, 0.016], [a[0]+nx*hwW, a[1]+ny*hwW, 0.016]);
+        pushQuad(yV,yN,yT, [a[0]-nx*0.26, a[1]-ny*0.26, 0.025], [b[0]-nx*0.26, b[1]-ny*0.26, 0.025], [b[0]-nx*0.08, b[1]-ny*0.08, 0.025], [a[0]-nx*0.08, a[1]-ny*0.08, 0.025]);
+        pushQuad(yV,yN,yT, [a[0]+nx*0.08, a[1]+ny*0.08, 0.025], [b[0]+nx*0.08, b[1]+ny*0.08, 0.025], [b[0]+nx*0.26, b[1]+ny*0.26, 0.025], [a[0]+nx*0.26, a[1]+ny*0.26, 0.025]);
+        pushQuad(dV,dN,dT, [a[0]+nx*(hwW-0.7), a[1]+ny*(hwW-0.7), 0.025], [b[0]+nx*(hwW-0.7), b[1]+ny*(hwW-0.7), 0.025], [b[0]+nx*(hwW-0.45), b[1]+ny*(hwW-0.45), 0.025], [a[0]+nx*(hwW-0.45), a[1]+ny*(hwW-0.45), 0.025]);
+        pushQuad(dV,dN,dT, [a[0]-nx*(hwW-0.45), a[1]-ny*(hwW-0.45), 0.025], [b[0]-nx*(hwW-0.45), b[1]-ny*(hwW-0.45), 0.025], [b[0]-nx*(hwW-0.7), b[1]-ny*(hwW-0.7), 0.025], [a[0]-nx*(hwW-0.7), a[1]-ny*(hwW-0.7), 0.025]);
+        for (let d = 12; d < len - 12; d += 22) {
+          const d1 = Math.min(d + 9, len - 4);
+          const x0 = a[0] + ux*d, y0 = a[1] + uy*d, x1 = a[0] + ux*d1, y1 = a[1] + uy*d1;
+          pushQuad(dV,dN,dT, [x0+nx*(hwW*0.5-0.09), y0+ny*(hwW*0.5-0.09), 0.025], [x1+nx*(hwW*0.5-0.09), y1+ny*(hwW*0.5-0.09), 0.025], [x1+nx*(hwW*0.5+0.09), y1+ny*(hwW*0.5+0.09), 0.025], [x0+nx*(hwW*0.5+0.09), y0+ny*(hwW*0.5+0.09), 0.025]);
+          pushQuad(dV,dN,dT, [x0-nx*(hwW*0.5+0.09), y0-ny*(hwW*0.5+0.09), 0.025], [x1-nx*(hwW*0.5+0.09), y1-ny*(hwW*0.5+0.09), 0.025], [x1-nx*(hwW*0.5-0.09), y1-ny*(hwW*0.5-0.09), 0.025], [x0-nx*(hwW*0.5-0.09), y0-ny*(hwW*0.5-0.09), 0.025]);
+          if (Math.floor(d / 22) % 4 === 0) {
+            const lx = x0 + nx*(hwW + 1.4), ly = y0 + ny*(hwW + 1.4);
+            buildBoxArrays(lpV, lpN, lpT, lx, ly, 3.6, 0.14, 0.14, 3.6);
+            buildBoxArrays(lbV, lbN, lbT, lx - nx*0.8, ly - ny*0.8, 7.1, 0.4, 0.65, 0.14);
+          }
+          if (Math.floor(d / 22) % 2 === 0) {
+            buildBoxArrays(prpV, prpN, prpT, x0 + nx*(hwW+0.5), y0 + ny*(hwW+0.5), 0.55, 0.45, 0.45, 0.55);
+            buildBoxArrays(prpV, prpN, prpT, x0 - nx*(hwW+0.5), y0 - ny*(hwW+0.5), 0.55, 0.45, 0.45, 0.55);
+          }
         }
-        buildBoxArrays(lpV, lpN, lpT, ix + 11.5, iy - 11.5, 3.1, 0.16, 0.16, 3.1);
-        buildBoxArrays(lpV, lpN, lpT, ix + 11.5, iy - 5.5, 6.0, 0.18, 6.0, 0.18);
-        buildBoxArrays(sgV, sgN, sgT, ix + 11.5, iy - 4.0, 5.7, 0.22, 0.22, 0.22);
-        buildBoxArrays(srV, srN, srT, ix + 11.5, iy - 7.5, 5.7, 0.22, 0.22, 0.22);
+      }
+    }
+
+    // Petrol Bunks (Fuel Stations) across Cities & Highways
+    for (const pb of (world.petrolBunks || [])) {
+      const [bx, by] = pb.pos;
+      buildBoxArrays(sV, sN, sT, bx, by, 0.04, 10.5, 7.5, 0.04);
+      buildBoxArrays(bpV, bpN, bpT, bx, by, 0.06, 5.2, 3.6, 0.02);
+      buildBoxArrays(bcV, bcN, bcT, bx, by, 5.3, 8.8, 5.6, 0.45);
+      buildBoxArrays(bsV, bsN, bsT, bx, by, 5.65, 9.0, 5.75, 0.14);
+      buildBoxArrays(bsV, bsN, bsT, bx + 9.4, by + 4.8, 4.6, 0.35, 1.4, 2.2);
+      for (const px of [-7.5, 7.5]) for (const py of [-4.4, 4.4]) {
+        buildBoxArrays(prpV, prpN, prpT, bx + px, by + py, 2.6, 0.24, 0.24, 2.6);
+      }
+      buildBoxArrays(bpuV, bpuN, bpuT, bx - 2.6, by, 1.15, 0.55, 0.42, 1.15);
+      buildBoxArrays(bpuV, bpuN, bpuT, bx + 2.6, by, 1.15, 0.55, 0.42, 1.15);
+    }
+
+    // Intersections: Zebra Crosswalks + Traffic Signal Gantries at each Brazil City Hub
+    for (const hub of (world.cities || [])) {
+      const [hcx, hcy] = hub.center, r = hub.gridR;
+      for (const ix of [hcx - r, hcx, hcx + r]) {
+        for (const iy of [hcy - r, hcy, hcy + r]) {
+          for (let k=-6; k<=6; k+=2.2) {
+            pushQuad(cV,cN,cT, [ix+12, iy+k-0.4, 0.026], [ix+15.5, iy+k-0.4, 0.026], [ix+15.5, iy+k+0.4, 0.026], [ix+12, iy+k+0.4, 0.026]);
+            pushQuad(cV,cN,cT, [ix-15.5, iy+k-0.4, 0.026], [ix-12, iy+k-0.4, 0.026], [ix-12, iy+k+0.4, 0.026], [ix-15.5, iy+k+0.4, 0.026]);
+          }
+          buildBoxArrays(lpV, lpN, lpT, ix + 11.5, iy - 11.5, 3.1, 0.16, 0.16, 3.1);
+          buildBoxArrays(lpV, lpN, lpT, ix + 11.5, iy - 5.5, 6.0, 0.18, 6.0, 0.18);
+          buildBoxArrays(sgV, sgN, sgT, ix + 11.5, iy - 4.0, 5.7, 0.22, 0.22, 0.22);
+          buildBoxArrays(srV, srN, srT, ix + 11.5, iy - 7.5, 5.7, 0.22, 0.22, 0.22);
+        }
       }
     }
     // Render Imported OpenStreetMap Brazil GeoJSON Polylines (if any)
@@ -650,48 +699,48 @@
     }
 
     // Copacabana Beach & Atlantic Ocean + Pier, Yachts, Palms, Corcovado Cristo Redentor, Sugarloaf, MASP & Brasília Twin Towers
-    pushQuad(bhV,bhN,bhT, [700,-1600,0.008], [755,-1600,0.008], [755,1600,0.008], [700,1600,0.008]);
-    pushQuad(ocV,ocN,ocT, [752,-1800,0.012], [1950,-1800,0.012], [1950,1800,0.012], [752,1800,0.012]);
+    pushQuad(bhV,bhN,bhT, [1965,-2400,0.008], [2025,-2400,0.008], [2025,2400,0.008], [1965,2400,0.008]);
+    pushQuad(ocV,ocN,ocT, [2020,-2800,0.012], [3550,-2800,0.012], [3550,2800,0.012], [2020,2800,0.012]);
 
-    buildBoxArrays(prV, prN, prT, 800, 160, 0.9, 68, 8.0, 0.25);
-    for (let px = 740; px <= 860; px += 14) {
-      buildBoxArrays(prV, prN, prT, px, 153.5, 0.45, 0.35, 0.35, 0.5);
-      buildBoxArrays(prV, prN, prT, px, 166.5, 0.45, 0.35, 0.35, 0.5);
-      buildBoxArrays(lbV, lbN, lbT, px, 153.5, 2.3, 0.25, 0.25, 0.25);
+    buildBoxArrays(prV, prN, prT, 2070, 350, 0.9, 68, 8.0, 0.25);
+    for (let px = 2010; px <= 2130; px += 14) {
+      buildBoxArrays(prV, prN, prT, px, 343.5, 0.45, 0.35, 0.35, 0.5);
+      buildBoxArrays(prV, prN, prT, px, 356.5, 0.45, 0.35, 0.35, 0.5);
+      buildBoxArrays(lbV, lbN, lbT, px, 343.5, 2.3, 0.25, 0.25, 0.25);
     }
-    for (const [yx, yy] of [[830, 40], [895, 280], [810, -160], [860, 460]]) {
+    for (const [yx, yy] of [[2100, 220], [2165, 480], [2080, 20], [2130, 660]]) {
       buildBoxArrays(ytV, ytN, ytT, yx, yy, 1.0, 9.5, 2.6, 0.9);
       buildBoxArrays(ytV, ytN, ytT, yx - 1.5, yy, 2.5, 4.8, 1.9, 0.85);
     }
-    for (let py = -640; py <= 640; py += 28) {
-      buildBoxArrays(trV, trN, trT, 694, py, 4.2, 0.24, 0.24, 4.2);
+    for (let py = -1100; py <= 1100; py += 36) {
+      buildBoxArrays(trV, trN, trT, 1958, py, 4.2, 0.24, 0.24, 4.2);
       for (let a = 0; a < 5; a++) {
         const ang = (a / 5) * Math.PI * 2;
-        buildBoxArrays(plV, plN, plT, 694 + Math.cos(ang)*1.8, py + Math.sin(ang)*1.8, 8.2, 1.8, 0.55, 0.14);
+        buildBoxArrays(plV, plN, plT, 1958 + Math.cos(ang)*1.8, py + Math.sin(ang)*1.8, 8.2, 1.8, 0.55, 0.14);
       }
     }
-    // Serra do Mar & Amazon Mountain Ring
-    for (let k = 0; k < 32; k++) {
-      const ang = (k / 32) * Math.PI * 2;
-      const mx = Math.cos(ang) * 1120 - 140, my = Math.sin(ang) * 1120;
-      if (mx > 670) continue;
-      buildConeArrays(mtV, mtN, mtT, mx, my, -0.5, 165 + (k % 3) * 40, 125 + (k % 4) * 36, 10);
+    // Serra do Mar & Amazon Mountain Ring surrounding the 4.8 km Brazil Inter-City Valley
+    for (let k = 0; k < 36; k++) {
+      const ang = (k / 36) * Math.PI * 2;
+      const mx = Math.cos(ang) * 2650 - 150, my = Math.sin(ang) * 2650;
+      if (mx > 1940) continue;
+      buildConeArrays(mtV, mtN, mtT, mx, my, -0.5, 230 + (k % 3) * 55, 165 + (k % 4) * 45, 10);
     }
     // Rio Landmarks: Corcovado Mountain + Cristo Redentor + Sugarloaf Peak (Pão de Açúcar)
-    buildConeArrays(mtV, mtN, mtT, 815, 520, -0.5, 95, 130, 12);
-    buildBoxArrays(lmV, lmN, lmT, 815, 520, 146, 2.6, 2.6, 16);
-    buildBoxArrays(lmV, lmN, lmT, 815, 520, 155, 2.0, 15.0, 2.0);
-    buildConeArrays(mtV, mtN, mtT, 890, -280, -0.5, 78, 108, 14);
+    buildConeArrays(mtV, mtN, mtT, 2065, 720, -0.5, 110, 145, 12);
+    buildBoxArrays(lmV, lmN, lmT, 2065, 720, 162, 2.8, 2.8, 17);
+    buildBoxArrays(lmV, lmN, lmT, 2065, 720, 172, 2.0, 16.0, 2.0);
+    buildConeArrays(mtV, mtN, mtT, 2150, -140, -0.5, 92, 118, 14);
     // São Paulo Av. Paulista MASP Red Museum Portal + Brasília Congress Twin Towers
-    buildBoxArrays(awRV, awRN, awRT, 0, -24, 12.0, 18.0, 5.5, 2.6);
-    buildBoxArrays(awRV, awRN, awRT, -16, -24, 6.0, 1.4, 5.2, 6.0);
-    buildBoxArrays(awRV, awRN, awRT,  16, -24, 6.0, 1.4, 5.2, 6.0);
-    buildBoxArrays(lmV, lmN, lmT, 0, -496, 38.0, 7.0, 5.0, 38.0);
-    buildBoxArrays(lmV, lmN, lmT, 0, -464, 38.0, 7.0, 5.0, 38.0);
-    // Elevated Highway Overpasses
-    buildBoxArrays(brV, brN, brT, -80, 0, 7.6, 4.2, 18.0, 0.6);
-    buildBoxArrays(brV, brN, brT, -80, -14, 3.8, 0.9, 0.9, 3.8);
-    buildBoxArrays(brV, brN, brT, -80, 14, 3.8, 0.9, 0.9, 3.8);
+    buildBoxArrays(awRV, awRN, awRT, 0, -28, 12.0, 18.0, 5.5, 2.6);
+    buildBoxArrays(awRV, awRN, awRT, -16, -28, 6.0, 1.4, 5.2, 6.0);
+    buildBoxArrays(awRV, awRN, awRT,  16, -28, 6.0, 1.4, 5.2, 6.0);
+    buildBoxArrays(lmV, lmN, lmT, -550, 1824, 38.0, 7.0, 5.0, 38.0);
+    buildBoxArrays(lmV, lmN, lmT, -550, 1856, 38.0, 7.0, 5.0, 38.0);
+    // Elevated Via Dutra Gateway Arch Overpass (east exit of São Paulo)
+    buildBoxArrays(brV, brN, brT, 235, 0, 7.6, 4.2, 18.0, 0.6);
+    buildBoxArrays(brV, brN, brT, 235, -14, 3.8, 0.9, 0.9, 3.8);
+    buildBoxArrays(brV, brN, brT, 235, 14, 3.8, 0.9, 0.9, 3.8);
 
     cityRoadMesh = rV.length ? uploadMesh({ verts:rV, norms:rN, tris:rT, section:0 }) : null;
     cityDashesMesh = dV.length ? uploadMesh({ verts:dV, norms:dN, tris:dT, section:0 }) : null;
@@ -719,8 +768,43 @@
     cityPropsMesh = prpV.length ? uploadMesh({ verts:prpV, norms:prpN, tris:prpT, section:0 }) : null;
     cityShopSignMesh = ssnV.length ? uploadMesh({ verts:ssnV, norms:ssnN, tris:ssnT, section:0 }) : null;
     cityLandmarkWhiteMesh = lmV.length ? uploadMesh({ verts:lmV, norms:lmN, tris:lmT, section:0 }) : null;
+    bunkCanopyMesh = bcV.length ? uploadMesh({ verts:bcV, norms:bcN, tris:bcT, section:0 }) : null;
+    bunkSignMesh = bsV.length ? uploadMesh({ verts:bsV, norms:bsN, tris:bsT, section:0 }) : null;
+    bunkPadMesh = bpV.length ? uploadMesh({ verts:bpV, norms:bpN, tris:bpT, section:0 }) : null;
+    bunkPumpMesh = bpuV.length ? uploadMesh({ verts:bpuV, norms:bpuN, tris:bpuT, section:0 }) : null;
     buildingGroups = bStyleBuckets.filter(b => b.v.length>0).map(b => ({ color:b.color, mesh:uploadMesh({ verts:b.v, norms:b.n, tris:b.t, section:0 }) }));
     cpMeshes = world.checkpoints || [];
+  }
+
+  function drawCharacter(npc) {
+    const [nx, ny, nz] = npc.pos;
+    const rad = npc.yawDeg * Math.PI / 180;
+    const c = Math.cos(rad), s = Math.sin(rad);
+    const rotQ = [0, 0, Math.sin(rad * 0.5), Math.cos(rad * 0.5)];
+    const stride = Math.sin(npc.walkPhase || 0) * 0.24;
+    const drawLimb = (ox, oy, oz, sx, sy, sz, col, em) => {
+      const wx = nx + ox * c - oy * s, wy = ny + ox * s + oy * c;
+      const m = buildModelMatrixUE([wx, wy, nz + oz], rotQ);
+      m[0] *= sx; m[5] *= sy; m[10] *= sz;
+      gl.uniformMatrix4fv(uModel, false, m);
+      gl.uniform4fv(uColor, col); gl.uniform1f(uMetallic, 0.08); gl.uniform1f(uRoughness, 0.78); gl.uniform1f(uEmissive, em || 0);
+      gl.bindVertexArray(unitBoxMesh.vao); gl.drawElements(gl.TRIANGLES, unitBoxMesh.count, unitBoxMesh.idxType, 0);
+    };
+    const pants = npc.pants || [0.16, 0.19, 0.26, 1];
+    const shirt = npc.shirt || [0.85, 0.35, 0.25, 1];
+    drawLimb( stride, -0.11, 0.38, 0.15, 0.15, 0.74, pants, 0);
+    drawLimb(-stride,  0.11, 0.38, 0.15, 0.15, 0.74, pants, 0);
+    drawLimb(0, 0, 1.05, 0.28, 0.44, 0.64, shirt, 0);
+    drawLimb(-stride, -0.28, 1.02, 0.13, 0.13, 0.56, shirt, 0);
+    drawLimb( stride,  0.28, 1.02, 0.13, 0.13, 0.56, shirt, 0);
+    drawLimb(0, 0, 1.52, 0.23, 0.23, 0.25, [0.86, 0.69, 0.56, 1], 0);
+    if (npc.role === 'mafia') {
+      drawLimb(0, 0, 1.67, 0.36, 0.36, 0.06, [0.08, 0.08, 0.10, 1], 0);
+      drawLimb(0.15, 0, 1.12, 0.04, 0.08, 0.35, [0.88, 0.12, 0.14, 1], 0.35);
+    } else if (npc.role === 'police') {
+      drawLimb(0, 0, 1.67, 0.26, 0.26, 0.10, [0.08, 0.16, 0.42, 1], 0);
+      drawLimb(0.15, -0.11, 1.20, 0.03, 0.08, 0.08, [1.0, 0.84, 0.12, 1], 1.1);
+    }
   }
 
   async function refreshVehicleMeshes(target, storeFn) {
@@ -862,7 +946,7 @@
   window.addEventListener('keydown', e => {
     if (keys[e.code]) return; keys[e.code] = true;
     if (e.code === 'KeyM') toggleModal('worldMapModal');
-    if (e.code === 'Escape') { toggleModal('worldMapModal', false); toggleModal('raceModesModal', false); toggleModal('missionsModal', false); toggleModal('rankingsModal', false); }
+    if (e.code === 'Escape') { toggleModal('worldMapModal', false); toggleModal('raceModesModal', false); toggleModal('missionsModal', false); toggleModal('rankingsModal', false); toggleModal('controlsModal', false); }
     if (e.code === 'KeyC') postAction({ action: 'cycleCamera' });
     if (e.code === 'KeyE') postAction({ action: 'shiftUp' });
     if (e.code === 'KeyQ') postAction({ action: 'shiftDown' });
@@ -918,6 +1002,48 @@
   document.getElementById('btnClaimReward').onclick = () => postAction({ action:'dismissReward' });
   document.getElementById('btnRaceModes').onclick = () => toggleModal('raceModesModal', true);
   document.getElementById('btnRankings').onclick = () => { renderRankingsTable(); toggleModal('rankingsModal', true); };
+  document.getElementById('btnControlsModal').onclick = () => toggleModal('controlsModal', true);
+  document.getElementById('btnCloseControls').onclick = () => toggleModal('controlsModal', false);
+  document.getElementById('btnEmergencyFuel').onclick = () => postAction({ action:'refuelEmergency' });
+
+  const bindHoldButton = (id, field) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('pointerdown', e => { e.preventDefault(); touchState[field] = true; el.classList.add('active'); });
+    const release = () => { touchState[field] = false; el.classList.remove('active'); };
+    el.addEventListener('pointerup', release);
+    el.addEventListener('pointerleave', release);
+    el.addEventListener('pointercancel', release);
+  };
+  bindHoldButton('btnHoldBrake', 'brake');
+  bindHoldButton('btnHoldHandbrake', 'handbrake');
+
+  const DEFAULT_CONTROLS = { steerSensitivity: 0.55, steerLinearity: 1.85, brakePower: 1.22, stabilityAssist: true };
+  function loadSavedControls() {
+    try { return Object.assign({}, DEFAULT_CONTROLS, JSON.parse(localStorage.getItem('apex_controls_v1') || '{}')); }
+    catch (_) { return Object.assign({}, DEFAULT_CONTROLS); }
+  }
+  function applyControlsToUiAndSim(cfg, push) {
+    const elS = document.getElementById('ctrlSteerSens'), elL = document.getElementById('ctrlSteerLin');
+    const elB = document.getElementById('ctrlBrakePow'), elSt = document.getElementById('ctrlStability');
+    if (elS) { elS.value = cfg.steerSensitivity; document.getElementById('lblCtrlSteerSens').textContent = Number(cfg.steerSensitivity).toFixed(2); }
+    if (elL) { elL.value = cfg.steerLinearity; document.getElementById('lblCtrlSteerLin').textContent = Number(cfg.steerLinearity).toFixed(2); }
+    if (elB) { elB.value = cfg.brakePower; document.getElementById('lblCtrlBrakePow').textContent = Number(cfg.brakePower).toFixed(2); }
+    if (elSt) elSt.checked = !!cfg.stabilityAssist;
+    try { localStorage.setItem('apex_controls_v1', JSON.stringify(cfg)); } catch (_) {}
+    if (push) postAction(Object.assign({ action: 'setControls' }, cfg));
+  }
+  const readControlsFromUi = () => ({
+    steerSensitivity: parseFloat(document.getElementById('ctrlSteerSens').value),
+    steerLinearity: parseFloat(document.getElementById('ctrlSteerLin').value),
+    brakePower: parseFloat(document.getElementById('ctrlBrakePow').value),
+    stabilityAssist: !!document.getElementById('ctrlStability').checked
+  });
+  ['ctrlSteerSens', 'ctrlSteerLin', 'ctrlBrakePow', 'ctrlStability'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', () => applyControlsToUiAndSim(readControlsFromUi(), true));
+  });
+  document.getElementById('btnControlsReset').onclick = () => applyControlsToUiAndSim(Object.assign({}, DEFAULT_CONTROLS), true);
   document.getElementById('btnCloseRankings').onclick = () => toggleModal('rankingsModal', false);
   document.getElementById('rankSortSelect').onchange = () => renderRankingsTable();
   document.getElementById('rankBrandSelect').onchange = () => renderRankingsTable();
@@ -1016,17 +1142,6 @@
 
   const mmCanvas = document.getElementById('minimapCanvas'), mmCtx = mmCanvas.getContext('2d');
   const wmCanvas = document.getElementById('worldMapCanvas'), wmCtx = wmCanvas.getContext('2d');
-  let mapClickMode = 'spawn';
-  document.getElementById('btnMapModeSpawn').onclick = () => {
-    mapClickMode = 'spawn';
-    document.getElementById('btnMapModeSpawn').classList.add('active');
-    document.getElementById('btnMapModeGps').classList.remove('active');
-  };
-  document.getElementById('btnMapModeGps').onclick = () => {
-    mapClickMode = 'gps';
-    document.getElementById('btnMapModeGps').classList.add('active');
-    document.getElementById('btnMapModeSpawn').classList.remove('active');
-  };
 
   document.getElementById('btnImportGeoJson').onclick = () => document.getElementById('geoJsonFileInput').click();
   document.getElementById('geoJsonFileInput').onchange = async e => {
@@ -1091,53 +1206,69 @@
 
     ctx.fillStyle = '#070f1c'; ctx.fillRect(0, 0, W, H);
     const toMap = p => isFull
-      ? [W*0.5 + (p[0]/860)*(W*0.44), H*0.5 - (p[1]/820)*(H*0.44)]
-      : [W*0.5 + ((p[0]-s.vehicle.pos[0])/260)*(W*0.45), H*0.5 - ((p[1]-s.vehicle.pos[1])/260)*(H*0.45)];
+      ? [W*0.5 + (p[0]/2550)*(W*0.44), H*0.5 - (p[1]/2550)*(H*0.44)]
+      : [W*0.5 + ((p[0]-s.vehicle.pos[0])/380)*(W*0.45), H*0.5 - ((p[1]-s.vehicle.pos[1])/380)*(H*0.45)];
 
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.06)'; ctx.lineWidth = 1;
-    for (let g = -720; g <= 720; g += 160) {
-      const [gx0, gy0] = toMap([g, 800]), [gx1, gy1] = toMap([g, -800]);
+    for (let g = -2400; g <= 2400; g += 400) {
+      const [gx0, gy0] = toMap([g, 2500]), [gx1, gy1] = toMap([g, -2500]);
       ctx.beginPath(); ctx.moveTo(gx0, gy0); ctx.lineTo(gx1, gy1); ctx.stroke();
-      const [hx0, hy0] = toMap([-800, g]), [hx1, hy1] = toMap([800, g]);
+      const [hx0, hy0] = toMap([-2500, g]), [hx1, hy1] = toMap([2500, g]);
       ctx.beginPath(); ctx.moveTo(hx0, hy0); ctx.lineTo(hx1, hy1); ctx.stroke();
     }
 
     // Copacabana Beach & Atlantic Ocean on World Map
-    const [bx0, by0] = toMap([700, 1200]), [bx1, by1] = toMap([755, -1200]);
+    const [bx0, by0] = toMap([1965, 2500]), [bx1, by1] = toMap([2025, -2500]);
     ctx.fillStyle = 'rgba(212, 180, 122, 0.45)'; ctx.fillRect(bx0, by0, Math.max(4, bx1 - bx0), by1 - by0);
-    const [ox0, oy0] = toMap([752, 1400]), [ox1, oy1] = toMap([1400, -1400]);
+    const [ox0, oy0] = toMap([2020, 2600]), [ox1, oy1] = toMap([2900, -2600]);
     const oGrad = ctx.createLinearGradient(ox0, 0, ox1, 0);
     oGrad.addColorStop(0, 'rgba(14, 92, 148, 0.85)');
     oGrad.addColorStop(1, 'rgba(8, 44, 84, 0.95)');
     ctx.fillStyle = oGrad; ctx.fillRect(ox0, oy0, ox1 - ox0, oy1 - oy0);
 
-    // Clean Luxury City Blocks, Manicured Lawns & Green Parks (No Cluttered Building Boxes)
+    // City Blocks & Parks across the 7 connected cities
     (worldData.cityBlocks || []).forEach(b => {
       const [x0, y0] = toMap([b.cx - b.w*0.5, b.cy + b.d*0.5]), [x1, y1] = toMap([b.cx + b.w*0.5, b.cy - b.d*0.5]);
       ctx.fillStyle = b.isPark ? 'rgba(20, 96, 58, 0.84)' : 'rgba(18, 42, 46, 0.86)';
       ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-      ctx.strokeStyle = 'rgba(134, 239, 172, 0.16)'; ctx.lineWidth = 1;
-      ctx.strokeRect(x0 + 2, y0 + 2, Math.max(1, (x1 - x0) - 4), Math.max(1, (y1 - y0) - 4));
-      if (b.isGasBlock && b.gasPos) {
-        const [gx, gy] = toMap(b.gasPos);
-        ctx.fillStyle = '#fb923c'; ctx.beginPath(); ctx.arc(gx, gy, isFull ? 5 : 4, 0, Math.PI*2); ctx.fill();
-        if (isFull) { ctx.fillStyle = '#fed7aa'; ctx.font = 'bold 9px sans-serif'; ctx.fillText('PIT STOP', gx + 7, gy + 3); }
-      }
     });
 
-    // Paved Avenues & Runway Strips
+    // Multi-Lane Inter-City Brazilian Highways
+    (worldData.highways || []).forEach(hw => {
+      if (!hw.pts || hw.pts.length < 2) return;
+      ctx.strokeStyle = 'rgba(100, 116, 139, 0.92)';
+      ctx.lineWidth = isFull ? 6 : 12;
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      hw.pts.forEach((pt, idx) => { const [x, y] = toMap(pt); if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)';
+      ctx.lineWidth = isFull ? 1.4 : 2;
+      ctx.beginPath();
+      hw.pts.forEach((pt, idx) => { const [x, y] = toMap(pt); if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+      ctx.stroke();
+    });
+
+    // City Streets & Runway Strips
     (worldData.cityStreets || []).forEach(st => {
       ctx.strokeStyle = st.isRunway ? 'rgba(148, 163, 184, 0.95)' : 'rgba(71, 85, 105, 0.92)';
-      ctx.lineWidth = st.isRunway ? (isFull ? 13 : 20) : (isFull ? 6 : 11);
+      ctx.lineWidth = st.isRunway ? (isFull ? 8 : 16) : (isFull ? 3 : 8);
       const a = st.axis === 'x' ? [st.min, st.coord] : [st.coord, st.min], b = st.axis === 'x' ? [st.max, st.coord] : [st.coord, st.max];
       const [ax, ay] = toMap(a), [bx, by] = toMap(b);
       ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
-      ctx.strokeStyle = st.isRunway ? 'rgba(248, 250, 252, 0.85)' : 'rgba(250, 204, 21, 0.35)';
-      ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
     });
+
+    // Petrol Bunks on Map
+    (worldData.petrolBunks || []).forEach(pb => {
+      const [gx, gy] = toMap(pb.pos);
+      ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(gx, gy, isFull ? 4.5 : 5, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = '#111827'; ctx.lineWidth = 1.2; ctx.stroke();
+      if (isFull) { ctx.fillStyle = '#fde68a'; ctx.font = 'bold 9px sans-serif'; ctx.fillText('FUEL', gx + 6, gy + 3); }
+    });
+
     const route = (worldData.raceRoutes && worldData.raceRoutes[s.raceMode]) || worldData.centerline || [];
     if (route.length > 1) {
-      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = isFull ? 3 : 4; ctx.beginPath();
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = isFull ? 2.5 : 3.5; ctx.beginPath();
       route.forEach((p, idx) => { const [x,y] = toMap(p); if (idx===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); });
       if (s.raceMode === 'circuit' || s.raceMode === 'drift' || s.raceMode === 'timetrial') ctx.closePath();
       ctx.stroke();
@@ -1147,21 +1278,20 @@
     ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(cx, cy); ctx.stroke(); ctx.restore();
 
     if (isFull) {
-      const roadLabels = [
-        ['AV. PAULISTA', [-220, 12]], ['AV. ATLÂNTICA', [648, 80]],
-        ['INTERLAGOS GP', [-560, 500]], ['EIXO MONUMENTAL', [-60, -492]], ['GRU RUNWAY 09R', [-340, -726]]
-      ];
-      ctx.fillStyle = 'rgba(186, 230, 253, 0.78)'; ctx.font = 'bold 9px sans-serif';
-      roadLabels.forEach(([lbl, rp]) => { const [lx, ly] = toMap(rp); ctx.fillText(lbl, lx, ly); });
       (worldData.regions || []).forEach(r => {
         const [x,y] = toMap(r.pos);
         ctx.fillStyle = '#ffd54f'; ctx.beginPath(); ctx.arc(x, y, 6.5, 0, Math.PI*2); ctx.fill();
         ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5; ctx.stroke();
-        ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(r.name, x+10, y+4);
+        ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 10px sans-serif'; ctx.fillText(r.name, x+9, y+3);
       });
-      ctx.fillStyle = '#7ae9ff'; ctx.font = 'bold 12px sans-serif'; ctx.fillText('N ↑ BRASIL HORIZON', W - 120, 22);
+      ctx.fillStyle = '#7ae9ff'; ctx.font = 'bold 12px sans-serif'; ctx.fillText('N ↑ BRASIL HIGHWAYS (4.8 KM)', W - 210, 22);
     }
     (s.traffic || []).forEach(tc => { const [tx, ty] = toMap(tc.pos); ctx.fillStyle = 'rgba(226, 232, 240, 0.55)'; ctx.fillRect(tx-2, ty-2, 4, 4); });
+    (s.police || []).forEach(pc => {
+      const [rx, ry] = toMap(pc.pos);
+      ctx.fillStyle = (Math.floor(performance.now() / 160) % 2 === 0) ? '#ef4444' : '#3b82f6';
+      ctx.beginPath(); ctx.arc(rx, ry, 5, 0, Math.PI*2); ctx.fill();
+    });
     ctx.fillStyle = '#ffd740'; ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI*2); ctx.fill();
     (s.opponents || [s.remote]).forEach(op => { const [rx, ry] = toMap(op.pos); ctx.fillStyle = '#ff5252'; ctx.beginPath(); ctx.arc(rx, ry, 4, 0, Math.PI*2); ctx.fill(); });
     ctx.fillStyle = '#00e5ff'; ctx.beginPath(); ctx.arc(px, py, isFull ? 7 : 5.5, 0, Math.PI*2); ctx.fill();
@@ -1187,13 +1317,8 @@
       }
       return;
     }
-    const wx = ((cx - wmCanvas.width*0.5)/(wmCanvas.width*0.44))*860, wy = ((wmCanvas.height*0.5 - cy)/(wmCanvas.height*0.44))*820;
-    if (mapClickMode === 'spawn') {
-      postAction({ action:'fastTravel', pos:[wx, wy, 0], mode:'freeroam' });
-      toggleModal('worldMapModal', false);
-    } else {
-      postAction({ action:'setGps', pos:[wx, wy, 0] });
-    }
+    const wx = ((cx - wmCanvas.width*0.5)/(wmCanvas.width*0.44))*2550, wy = ((wmCanvas.height*0.5 - cy)/(wmCanvas.height*0.44))*2550;
+    postAction({ action:'setGps', pos:[wx, wy, 0] });
   });
 
   const camNames = ['CHASE', 'COCKPIT', 'HOOD', 'BUMPER', 'CINEMATIC'];
@@ -1258,6 +1383,21 @@
       document.getElementById('hudRpmVal').textContent = Math.round(s.vehicle.rpm);
       document.getElementById('hudNitroBar').style.width = Math.round(s.hud.nitro * 100) + '%';
       document.getElementById('hudBoostVal').textContent = s.vehicle.turboBar.toFixed(1) + ' bar';
+
+      const fuelPct = Math.round((s.vehicle.fuel !== undefined ? s.vehicle.fuel : 1) * 100);
+      document.getElementById('hudFuelBar').style.width = fuelPct + '%';
+      document.getElementById('hudFuelVal').textContent = s.vehicle.refueling ? 'REFUELING' : (fuelPct + '%');
+      document.getElementById('hudThrottleBar').style.width = Math.round((s.vehicle.throttleInput || 0) * 100) + '%';
+      document.getElementById('hudBrakeBar').style.width = Math.round((s.vehicle.brakePressure || 0) * 100) + '%';
+      document.getElementById('hudBrakeState').textContent =
+        s.vehicle.gear === -1 ? 'REVERSE' : (s.vehicle.brakePressure > 0.15 ? 'BRAKING' : (s.vehicle.throttleInput > 0.15 ? 'GAS' : 'COAST'));
+
+      const stars = s.wantedStars || 0;
+      const wHud = document.getElementById('wantedStarsHud');
+      wHud.textContent = '★'.repeat(stars) + '☆'.repeat(Math.max(0, 5 - stars));
+      wHud.classList.toggle('hot', stars > 0);
+      document.getElementById('fuelDistHud').textContent = s.vehicle.refueling ? '⛽ REFUELING...' : `⛽ ${s.nearestBunkDist || 0}m`;
+      document.getElementById('btnEmergencyFuel').classList.toggle('active', fuelPct < 25);
 
       document.getElementById('hudPosition').textContent = s.hud.posText;
       document.getElementById('hudLap').textContent = s.hud.lapText;
@@ -1364,7 +1504,7 @@
         : brazilMapData.cities.filter(c => c[3] === 1).concat(brazilMapData.cities.slice(0, 15)).slice(0, 40);
       matches.forEach(c => {
         const item = document.createElement('div'); item.className = 'region-item';
-        item.innerHTML = `<strong>${c[0]}${c[3]===1?' ★ Capital':''}</strong><small>Lat ${c[1]}, Lon ${c[2]}</small><div class="region-btns"><button class="mini-btn active">Drive in City</button></div>`;
+        item.innerHTML = `<strong>${c[0]}${c[3]===1?' ★ Capital':''}</strong><small>Lat ${c[1]}, Lon ${c[2]}</small><div class="region-btns"><button class="mini-btn active">Set GPS Route</button></div>`;
         item.querySelector('button').onclick = () => {
           postAction({ action:'setBrazilCity', city:c[0], lat:c[1], lon:c[2], capital:c[3] });
           toggleModal('worldMapModal', false);
@@ -1376,11 +1516,9 @@
         const item = document.createElement('div'); item.className = 'region-item';
         item.innerHTML = `<strong>${r.name}</strong><small>${r.type} — ${r.desc}</small><div class="region-btns"></div>`;
         const btns = item.querySelector('.region-btns');
-        const gpsBtn = document.createElement('button'); gpsBtn.className = 'mini-btn'; gpsBtn.textContent = 'Set GPS';
-        gpsBtn.onclick = () => postAction({ action:'setGps', pos:r.pos });
-        const goBtn = document.createElement('button'); goBtn.className = 'mini-btn active'; goBtn.textContent = 'Fast Travel';
-        goBtn.onclick = () => { postAction({ action:'fastTravel', pos:r.pos, mode:r.mode || 'freeroam' }); toggleModal('worldMapModal', false); };
-        btns.appendChild(gpsBtn); btns.appendChild(goBtn); regList.appendChild(item);
+        const gpsBtn = document.createElement('button'); gpsBtn.className = 'mini-btn active'; gpsBtn.textContent = 'Set GPS Route';
+        gpsBtn.onclick = () => { postAction({ action:'setGps', pos:r.pos }); toggleModal('worldMapModal', false); };
+        btns.appendChild(gpsBtn); regList.appendChild(item);
       });
     }
   }
@@ -1398,6 +1536,7 @@
     } catch (_) {}
     worldData = await apiJson('/api/world');
     buildCityMeshes(worldData);
+    applyControlsToUiAndSim(loadSavedControls(), true);
     // Populate all 42+ Manufacturers dynamically into filter dropdowns
     const brands = Array.from(new Set((worldData.catalog || []).map(v => v.manufacturer))).sort();
     ['brandFilterSelect', 'rankBrandSelect'].forEach(id => {
@@ -1450,6 +1589,13 @@
           const side = Math.random() > 0.5 ? 0.9 : -0.9;
           const off = quatRotateVec(s.vehicle.rot, [-2.1, side, 0.55 + Math.random()*0.4]);
           airStreaks.push({ pos:[s.vehicle.pos[0]+off[0], s.vehicle.pos[1]+off[1], s.vehicle.pos[2]+off[2]], rot:s.vehicle.rot, life:1.0 });
+        }
+        if (((s.vehicle.brakePressure > 0.7 && s.vehicle.speedKmh > 30) || s.vehicle.drifting) && s.vehicle.wheels.some(w => w.smoke > 10)) {
+          for (const side of [-0.82, 0.82]) {
+            const wp = quatRotateVec(s.vehicle.rot, [-1.35, side, 0.03]);
+            skidMarks.push({ pos:[s.vehicle.pos[0]+wp[0], s.vehicle.pos[1]+wp[1], 0.03], rot:s.vehicle.rot });
+          }
+          while (skidMarks.length > 260) skidMarks.shift();
         }
       }
       syncUI(s);
@@ -1535,7 +1681,7 @@
     const camEyeGL = ueToGlPos(camPosUE);
     const camFwdUE = quatRotateVec(camRotQ, [1,0,0]);
     const camTargetGL = ueToGlPos([camPosUE[0]+camFwdUE[0]*10, camPosUE[1]+camFwdUE[1]*10, camPosUE[2]+camFwdUE[2]*10]);
-    const viewProj = mat4Mul(mat4Perspective(camFov, aspect, 0.15, 4400.0), mat4LookAt(camEyeGL, camTargetGL, [0,1,0]));
+    const viewProj = mat4Mul(mat4Perspective(camFov, aspect, 0.15, 6200.0), mat4LookAt(camEyeGL, camTargetGL, [0,1,0]));
 
     const carPosGL = ueToGlPos(s.vehicle.pos);
     const focusGL = s.screen === 'garage' ? [0, 0, 0] : carPosGL;
@@ -1700,6 +1846,34 @@
         gl.bindVertexArray(cityLandmarkWhiteMesh.vao); gl.drawElements(gl.TRIANGLES, cityLandmarkWhiteMesh.count, cityLandmarkWhiteMesh.idxType, 0);
         gl.uniform1f(uEmissive, 0);
       }
+      if (cityPropsMesh) {
+        gl.uniform4fv(uColor, [0.46, 0.48, 0.52, 1]); gl.uniform1f(uMetallic, 0.35); gl.uniform1f(uRoughness, 0.55); gl.uniform1f(uEmissive, 0);
+        gl.bindVertexArray(cityPropsMesh.vao); gl.drawElements(gl.TRIANGLES, cityPropsMesh.count, cityPropsMesh.idxType, 0);
+      }
+      if (bunkCanopyMesh) {
+        gl.uniform4fv(uColor, [0.92, 0.94, 0.96, 1]); gl.uniform1f(uMetallic, 0.45); gl.uniform1f(uRoughness, 0.25); gl.uniform1f(uEmissive, 0);
+        gl.bindVertexArray(bunkCanopyMesh.vao); gl.drawElements(gl.TRIANGLES, bunkCanopyMesh.count, bunkCanopyMesh.idxType, 0);
+      }
+      if (bunkSignMesh) {
+        gl.uniform4fv(uColor, [1.0, 0.65, 0.08, 1]); gl.uniform1f(uEmissive, isNight || isSunset ? 2.4 : 1.1);
+        gl.bindVertexArray(bunkSignMesh.vao); gl.drawElements(gl.TRIANGLES, bunkSignMesh.count, bunkSignMesh.idxType, 0);
+      }
+      if (bunkPadMesh) {
+        gl.uniform4fv(uColor, [0.06, 0.90, 0.44, 0.72]); gl.uniform1f(uEmissive, 1.3);
+        gl.bindVertexArray(bunkPadMesh.vao); gl.drawElements(gl.TRIANGLES, bunkPadMesh.count, bunkPadMesh.idxType, 0);
+      }
+      if (bunkPumpMesh) {
+        gl.uniform4fv(uColor, [0.85, 0.16, 0.14, 1]); gl.uniform1f(uMetallic, 0.55); gl.uniform1f(uRoughness, 0.28); gl.uniform1f(uEmissive, 0.1);
+        gl.bindVertexArray(bunkPumpMesh.vao); gl.drawElements(gl.TRIANGLES, bunkPumpMesh.count, bunkPumpMesh.idxType, 0);
+      }
+      for (const sk of skidMarks) {
+        const sm = buildModelMatrixUE(sk.pos, sk.rot);
+        sm[0] *= 0.85; sm[5] *= 0.24; sm[10] *= 0.02;
+        gl.uniformMatrix4fv(uModel, false, sm);
+        gl.uniform4fv(uColor, [0.04, 0.04, 0.05, 0.68]); gl.uniform1f(uMetallic, 0.02); gl.uniform1f(uRoughness, 0.92); gl.uniform1f(uEmissive, 0);
+        gl.bindVertexArray(unitBoxMesh.vao); gl.drawElements(gl.TRIANGLES, unitBoxMesh.count, unitBoxMesh.idxType, 0);
+      }
+      gl.uniform1f(uEmissive, 0);
 
       gl.uniform1i(uMatMode, 0);
       for (const cp of cpMeshes) {
@@ -1722,6 +1896,24 @@
         const opApp = { paint:op.color, metallic:0.80, roughness:0.15, rimColor:[0.84,0.86,0.90,1], neonOn:false, neonColor:[0,0,0,1], tint:0.4, caliper:[0.9,0.2,0.2] };
         drawVehicle(remoteMeshes, op.pos, op.rot, op.wheels, 0, opApp, { headLow: isNight || isSunset, brake: false });
       });
+
+      const sirenFlash = (Math.floor(performance.now() / 150) % 2) === 0;
+      (s.police || []).forEach(pc => {
+        const polApp = { paint:[0.07,0.10,0.18,1], metallic:0.86, roughness:0.14, rimColor:[0.86,0.88,0.92,1], neonOn:false, neonColor:[0,0,0,1], tint:0.55, caliper:[0.9,0.15,0.15] };
+        drawVehicle(remoteMeshes, pc.pos, pc.rot, pc.wheels, 0, polApp, { headLow: true, brake: false });
+        for (const [sideOff, isRed] of [[-0.32, true], [0.32, false]]) {
+          const bo = quatRotateVec(pc.rot, [0.05, sideOff, 1.56]);
+          const bm = buildModelMatrixUE([pc.pos[0]+bo[0], pc.pos[1]+bo[1], pc.pos[2]+bo[2]], pc.rot);
+          bm[0] *= 0.24; bm[5] *= 0.42; bm[10] *= 0.14;
+          const lit = (isRed && sirenFlash) || (!isRed && !sirenFlash);
+          gl.uniformMatrix4fv(uModel, false, bm);
+          gl.uniform4fv(uColor, isRed ? [1.0, 0.1, 0.1, 1] : [0.1, 0.45, 1.0, 1]);
+          gl.uniform1f(uEmissive, lit ? 3.4 : 0.2);
+          gl.bindVertexArray(unitBoxMesh.vao); gl.drawElements(gl.TRIANGLES, unitBoxMesh.count, unitBoxMesh.idxType, 0);
+        }
+      });
+
+      (s.npcs || []).forEach(npc => drawCharacter(npc));
 
       drawVehicle(playerMeshes, s.vehicle.pos, s.vehicle.rot, s.vehicle.wheels, s.vehicle.steerWheelDeg, s.appearance, s.vehicle.lighting);
 
