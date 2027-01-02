@@ -61,8 +61,9 @@
       <p class="menu-sub">Downtown Skyscrapers · Connected Brazil Highways · 22 Story Missions · On-Foot &amp; Police Pursuits</p>
       <div id="menuCareerLine" class="menu-career">LVL 1 · $1,250,000 · Story 0/22 · Garages 1/4</div>
       <div class="menu-btn-stack">
-        <button id="menuFreeRoamBtn" class="menu-card-btn primary">▶ ENTER CITY FREE ROAM</button>
-        <button id="menuStoryBtn" class="menu-card-btn">★ STORY MODE (22 MISSIONS)</button>
+        <button id="menuFreeRoamBtn" class="menu-card-btn primary">▶ CONTINUE / FREE ROAM</button>
+        <button id="menuNewGameBtn" class="menu-card-btn">🆕 NEW GAME (FRESH CAREER)</button>
+        <button id="menuStoryBtn" class="menu-card-btn">★ STORY MODE (27 MISSIONS)</button>
         <button id="menuRacesBtn" class="menu-card-btn">🏁 RACE EVENTS (6 MODES)</button>
         <button id="menuGarageBtn" class="menu-card-btn">🔧 3D GARAGE &amp; DEALERSHIP</button>
         <button id="menuMapBtn" class="menu-card-btn">🗺 WORLD MAP &amp; GPS</button>
@@ -100,6 +101,7 @@
     </div>
 
     <div id="interactPromptHud" class="interact-prompt glass-panel hidden">[F] Step Out On Foot</div>
+    <div id="raceCountdownHud" class="race-countdown hidden">3</div>
     <div id="dialogueBannerHud" class="dialogue-banner glass-panel hidden">
       <div class="dialogue-contact" id="dialogueContact">Tío Marco</div>
       <div class="dialogue-text" id="dialogueText">Rafa, welcome back to São Paulo.</div>
@@ -299,7 +301,7 @@
         <div class="row-inline">
           <button id="btnViewBrazil" class="mini-btn active">BRAZIL MAP (5,570)</button>
           <button id="btnViewStreets" class="mini-btn">HIGHWAY NETWORK</button>
-          <span class="map-hint">Click any city or road to set GPS route</span>
+          <span class="map-hint">Gold = Playable 3D City Hubs (7) · Dots = Navigable Brazil GPS Destinations (5,570)</span>
           <button id="btnImportGeoJson" class="mini-btn" title="Import OpenStreetMap .geojson roads of any Brazilian city">IMPORT .GEOJSON</button>
           <input type="file" id="geoJsonFileInput" accept=".geojson,.json" class="hidden" />
           <button id="btnCloseMap" class="mini-btn">✕ CLOSE [M]</button>
@@ -404,7 +406,10 @@
         </div>
         <div class="ctrl-item ctrl-toggle-row">
           <label><input type="checkbox" id="ctrlStability" checked /> Active Stability Assist (Anti-Spin Yaw Control)</label>
-          <button id="btnControlsReset" class="mini-btn">RESET DEFAULTS</button>
+          <div class="row-inline">
+            <button id="btnResetProgress" class="mini-btn brake-btn">RESET PROGRESS</button>
+            <button id="btnControlsReset" class="mini-btn">RESET DEFAULTS</button>
+          </div>
         </div>
       </div>
     </div>

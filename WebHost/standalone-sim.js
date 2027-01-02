@@ -282,6 +282,15 @@
     { id: 'park_santos', name: 'Santos Terminal Bay 4', pos: [620, -1220, 0], slots: 6 },
     { id: 'park_curitiba', name: 'Curitiba Civic Park Lot', pos: [-1580, -1040, 0], slots: 6 }
   ];
+  const SERVICE_CENTRES = [
+    { id: 'svc_sp', name: 'Paulista Auto Service & Repair', pos: [140, -120, 0] },
+    { id: 'svc_santos', name: 'Santos Port Mechanics Bay', pos: [410, -1300, 0] },
+    { id: 'svc_campinas', name: 'Campinas Performance Care', pos: [-1500, 720, 0] }
+  ];
+  const PARKING_BUILDINGS = [
+    { id: 'pblk_sp', name: 'Downtown Multi-Level Garage', pos: [80, -80, 0], levels: 3, w: 28, d: 22 },
+    { id: 'pblk_rio', name: 'Copacabana Park Deck', pos: [1860, 240, 0], levels: 2, w: 24, d: 18 }
+  ];
 
   // 10 Petrol Bunks / Fuel Stations across cities & highway rest stops
   const PETROL_BUNKS = [
@@ -317,6 +326,13 @@
 
   // 22-Mission GTA-Style Story Campaign (Rafael "Rafa" Silva, Tío Marco, Helena Vance, DJ Kaio, Viktor Moretti)
   const MISSIONS = [
+    {
+      id: 'courier_rush', chapter: 1, category: 'Courier', contact: 'Helena Vance',
+      dialogue: 'Classic rush contract, Rafa — three priority express drops across Downtown blocks. Watch cross-traffic!',
+      title: 'Courier Rush', type: 'COURIER', timeLimit: 95, rewardCredits: 35000, rewardXp: 420, wantedOnStart: 0,
+      desc: 'Classic express courier run across 3 downtown blocks before time runs out.',
+      startPos: [0, 0, 0], targets: [[160, 0, 0], [160, 160, 0], [-160, 160, 0]]
+    },
     {
       id: 'story_01_arrival', chapter: 1, category: 'Career Progression', contact: 'Tío Marco',
       dialogue: 'Rafa, welcome back to São Paulo. Pick up your keys at Apex Exotics Paulista — your name is on the VIP list.',
@@ -481,6 +497,38 @@
       rewardCredits: 250000, rewardXp: 2500, wantedOnStart: 4,
       desc: 'Deliver the final vault key along BR-050 to Brasília Sovereign Underground (Unlocks Lamborghini Urus!).',
       startPos: [-1500, 850, 0], targets: [[-920, 1820, 0], [-550, 2000, 0], [-490, 1940, 0]]
+    },
+    {
+      id: 'story_23_express', chapter: 2, category: 'Vehicle Delivery', contact: 'Tío Marco',
+      dialogue: 'Fresh carbon aero prototype in Downtown. Express deliver it intact to Curitiba South Paddock.',
+      title: 'Express Delivery: South Run', type: 'DELIVERY', timeLimit: 170, minIntegrity: 0.90,
+      rewardCredits: 82000, rewardXp: 900, wantedOnStart: 0,
+      desc: 'Express-deliver delicate prototype hardware from Paulista to Curitiba keeping >90% integrity.',
+      startPos: [0, 0, 0], targets: [[-780, -480, 0], [-1650, -1100, 0]]
+    },
+    {
+      id: 'story_24_airport', chapter: 3, category: 'Vehicle Delivery', contact: 'Helena Vance',
+      dialogue: 'Charter cargo landed on Gate 2 at Guarulhos Airport. Pick up the case and haul it to Paulista Penthouse.',
+      title: 'Airport Delivery Express', type: 'AIRPORT DELIVERY', timeLimit: 115, minIntegrity: 0.85,
+      rewardCredits: 66000, rewardXp: 750, wantedOnStart: 0,
+      desc: 'Pick up air freight at Guarulhos International Apron & deliver it safely to Downtown Paulista.',
+      startPos: [-120, -760, 0], targets: [[180, -680, 0], [0, -320, 0], [-80, 80, 0]]
+    },
+    {
+      id: 'story_25_coastal', chapter: 5, category: 'Street Racing', contact: 'DJ Kaio',
+      dialogue: 'Sun over the Atlantic, open asphalt all the way from Santos Harbor to Copacabana Pier. Full throttle!',
+      title: 'Coastal Road Challenge', type: 'COASTAL RACE', timeLimit: 155,
+      rewardCredits: 105000, rewardXp: 1150, wantedOnStart: 0,
+      desc: 'Run the scenic Rio-Santos Coastal Highway from Santos Port Docks to Copacabana Beachfront.',
+      startPos: [550, -1300, 0], targets: [[1220, -820, 0], [1620, -260, 0], [1860, 240, 0]]
+    },
+    {
+      id: 'story_26_precision', chapter: 4, category: 'Precision Driving', contact: 'Tío Marco',
+      dialogue: 'Tight slalom gates through commercial shopping blocks — keep >95% integrity and park inside Bay 1.',
+      title: 'Precision Driving Mastery', type: 'PRECISION DRIVING', timeLimit: 120, minIntegrity: 0.95, parkHoldGoal: 1.5,
+      rewardCredits: 74000, rewardXp: 850, wantedOnStart: 0,
+      desc: 'Thread commercial avenues with >=95% integrity and hold inside Downtown Plaza Bay.',
+      startPos: [160, 160, 0], targets: [[80, 0, 0], [0, -160, 0], [-80, -80, 0]]
     }
   ];
 
@@ -511,7 +559,8 @@
           buildings.push({ cx: cx + ox, cy: cy + oy, w, d, h, district, style });
         });
       }
-      CITY_BLOCKS.push({ cx, cy, w: 132, d: 132, isPark, district, buildings });
+      const hasShops = (district === 'downtown' || district === 'luxury') && !isPark;
+      CITY_BLOCKS.push({ cx, cy, w: 132, d: 132, isPark, district, hasShops, buildings });
     }
   }
   for (const hub of WORLD_CITIES) {
@@ -964,30 +1013,48 @@
     const dir = (i % 4 < 2) ? 1 : -1;
     const laneOffset = dir * 4.2;
     const prog = (axis === 'x' ? hub.center[0] : hub.center[1]) - hub.gridR + ((i * 53) % (hub.gridR * 2));
+    let px = axis === 'x' ? prog : (laneCoord + laneOffset);
+    let py = axis === 'x' ? (laneCoord - laneOffset) : prog;
+    if (Math.hypot(px, py) < 22) px += 48; // Prevent spawn inside player car
     trafficCars.push({
-      hub, axis, laneCoord, dir, laneOffset, prog,
+      hub, axis, laneCoord, dir, laneOffset, prog, laneShift: 0,
       minP: (axis === 'x' ? hub.center[0] : hub.center[1]) - hub.gridR,
       maxP: (axis === 'x' ? hub.center[0] : hub.center[1]) + hub.gridR,
-      pos: axis === 'x' ? [prog, laneCoord - laneOffset, 0.04] : [laneCoord + laneOffset, prog, 0.04],
+      pos: [px, py, 0.04],
       yawDeg: axis === 'x' ? (dir > 0 ? 0 : 180) : (dir > 0 ? 90 : -90),
       speedMs: 12.5 + (i % 5) * 1.4,
       spin: 0, braking: false, color: TRAFFIC_COLORS[i % TRAFFIC_COLORS.length]
     });
   }
 
-  // Animated 3D Characters (Pedestrians, Mafia Syndicate Contacts, Police Officers)
+  // Airport Ground Support Vehicles along Guarulhos Taxiway (Y = -745)
+  const airportVehicles = [
+    { pos: [-320, -745, 0.04], dir: 1, prog: -320, minP: -440, maxP: 620, speedMs: 9.5, spin: 0 },
+    { pos: [280, -745, 0.04], dir: -1, prog: 280, minP: -440, maxP: 620, speedMs: 10.5, spin: 0 }
+  ];
+
+  // Animated 3D Characters (Pedestrians, Crosswalk Walkers, Mafia Contacts, Police Officers)
   const NPC_SHIRTS = [[0.85,0.22,0.22,1],[0.16,0.52,0.88,1],[0.92,0.74,0.18,1],[0.88,0.88,0.92,1],[0.20,0.68,0.42,1],[0.10,0.10,0.14,1]];
   const npcs = [];
-  for (let i = 0; i < 45; i++) {
+  for (let i = 0; i < 53; i++) {
     const hub = WORLD_CITIES[i % WORLD_CITIES.length];
-    const isMafia = i === 1 || i === 8 || i === 15;
-    const isPolice = i % 7 === 0 && !isMafia;
+    const isCrosswalk = i >= 45;
+    const isMafia = !isCrosswalk && (i === 1 || i === 8 || i === 15);
+    const isPolice = !isCrosswalk && i % 7 === 0 && !isMafia;
     const ang = (i * 1.9);
-    const ox = isMafia ? -140 : (hub.center[0] + Math.cos(ang) * (24 + (i % 6) * 20));
-    const oy = isMafia ? 140 : (hub.center[1] + Math.sin(ang) * (24 + (i % 5) * 20));
+    let ox, oy;
+    if (isCrosswalk) {
+      const cwIdx = i - 45;
+      ox = (cwIdx % 2 === 0 ? -160 : 160) + 13.5;
+      oy = ((cwIdx % 4 < 2) ? -14 : 14);
+    } else {
+      ox = isMafia ? -140 : (hub.center[0] + Math.cos(ang) * (28 + (i % 6) * 18));
+      oy = isMafia ? 140 : (hub.center[1] + Math.sin(ang) * (28 + (i % 5) * 18));
+    }
     npcs.push({
-      id: i, homeX: ox, homeY: oy, pos: [ox, oy, 0.04], yawDeg: (i * 47) % 360,
-      walkPhase: i * 0.7, speed: isMafia ? 0.0 : (1.1 + (i % 3) * 0.35),
+      id: i, homeX: ox, homeY: oy, pos: [ox, oy, 0.04], yawDeg: isCrosswalk ? 90 : (i * 47) % 360,
+      walkPhase: i * 0.7, speed: isMafia ? 0.0 : (isCrosswalk ? 1.8 : 1.1 + (i % 3) * 0.35),
+      isCrosswalk, crossDir: 1,
       role: isMafia ? 'mafia' : (isPolice ? 'police' : 'citizen'),
       shirt: isMafia ? [0.08, 0.08, 0.11, 1] : (isPolice ? [0.10, 0.22, 0.56, 1] : NPC_SHIRTS[i % NPC_SHIRTS.length]),
       pants: [0.14, 0.16, 0.22, 1]
@@ -1054,8 +1121,10 @@
     dialogueBanner: null,
     dialogueTimer: 0,
     completedMissions: [],
+    completedRaces: [],
     ownedGarages: ['gar_sp'],
     unlockedAchievements: [],
+    hasExistingSave: false,
     controls: { steerSensitivity: 0.55, steerLinearity: 1.85, brakePower: 1.22, stabilityAssist: true },
     credits: 1250000,
     xp: 0,
@@ -1085,7 +1154,7 @@
       headLow: false, headHigh: false, leftInd: false, rightInd: false, hazards: false, blinkTimer: 0, blinkOn: false,
       integrity: 1.0, offRoad: false
     },
-    race: { lap: 1, totalLaps: 3, nextCp: 1, lapTime: 0, bestTime: 0, totalTime: 0, driftTarget: 2500 },
+    race: { lap: 1, totalLaps: 3, nextCp: 1, lapTime: 0, bestTime: 0, totalTime: 0, driftTarget: 2500, countdown: 0 },
     activeMission: null,
     missionTimeLeft: 0,
     missionTargetIdx: 0,
@@ -1095,11 +1164,14 @@
   };
 
   function saveCareer() {
+    sim.hasExistingSave = true;
     try {
       localStorage.setItem('apex_horizon_save_v3', JSON.stringify({
         credits: sim.credits, xp: sim.xp, level: sim.level, wins: sim.wins, missionsDone: sim.missionsDone,
+        selectedId: sim.selectedId,
         owned: CATALOG.filter(c => c.owned).map(c => c.id),
         completedMissions: sim.completedMissions,
+        completedRaces: sim.completedRaces,
         ownedGarages: sim.ownedGarages,
         unlockedAchievements: sim.unlockedAchievements,
         escapedCops: sim.escapedCops,
@@ -1111,6 +1183,7 @@
     try {
       const raw = localStorage.getItem('apex_horizon_save_v3') || localStorage.getItem('apex_horizon_save_v2');
       if (!raw) return;
+      sim.hasExistingSave = true;
       const d = JSON.parse(raw);
       if (typeof d.credits === 'number') sim.credits = d.credits;
       if (typeof d.xp === 'number') sim.xp = d.xp;
@@ -1118,7 +1191,9 @@
       if (typeof d.wins === 'number') sim.wins = d.wins;
       if (typeof d.missionsDone === 'number') sim.missionsDone = d.missionsDone;
       if (typeof d.escapedCops === 'number') sim.escapedCops = d.escapedCops;
+      if (d.selectedId && CATALOG.some(c => c.id === d.selectedId)) sim.selectedId = d.selectedId;
       if (Array.isArray(d.completedMissions)) sim.completedMissions = d.completedMissions;
+      if (Array.isArray(d.completedRaces)) sim.completedRaces = d.completedRaces;
       if (Array.isArray(d.ownedGarages)) {
         sim.ownedGarages = d.ownedGarages;
         GARAGES.forEach(g => { if (d.ownedGarages.includes(g.id)) g.owned = true; });
@@ -1127,6 +1202,19 @@
       if (Array.isArray(d.owned)) CATALOG.forEach(c => { if (d.owned.includes(c.id)) c.owned = true; });
       if (d.profiles) Object.keys(d.profiles).forEach(k => { if (profiles[k]) Object.assign(profiles[k], d.profiles[k]); });
     } catch (_) {}
+  }
+  function resetCareerProgress(startFreshMissionMode) {
+    sim.credits = 1250000; sim.xp = 0; sim.level = 1; sim.wins = 0; sim.missionsDone = 0;
+    sim.escapedCops = 0; sim.completedMissions = []; sim.completedRaces = []; sim.unlockedAchievements = [];
+    sim.ownedGarages = ['gar_sp']; GARAGES.forEach(g => { g.owned = (g.id === 'gar_sp'); });
+    const starters = new Set(['lambo_huracan_sto', 'chevy_corvette_z06', 'nissan_gtr_nismo', 'chevy_camaro_zl1', 'nissan_silvia_s15', 'mercedes_s63_amg', 'mercedes_g63_amg']);
+    CATALOG.forEach(c => { c.owned = starters.has(c.id) || AUTO_OWNED_KAGGLE.has(c.id) || c.price <= 65000; });
+    sim.selectedId = 'lambo_huracan_sto';
+    sim.activeMission = null; sim.wantedStars = 0; sim.wantedState = 'NONE';
+    sim.meshVersion += 1;
+    try { localStorage.removeItem('apex_horizon_save_v3'); localStorage.removeItem('apex_horizon_save_v2'); } catch (_) {}
+    if (startFreshMissionMode) sim.menuActive = false;
+    resetTrackCar();
   }
   loadCareer();
 
@@ -1157,9 +1245,43 @@
     });
     sim.race = {
       lap: 1, totalLaps: (sim.raceMode === 'sprint' || sim.raceMode === 'drag') ? 1 : 3, nextCp: 1 % route.length,
-      lapTime: 0, bestTime: 0, totalTime: 0, driftTarget: 2500
+      lapTime: 0, bestTime: 0, totalTime: 0, driftTarget: 2500,
+      countdown: (!sim.activeMission && sim.raceMode !== 'freeroam') ? 3.2 : 0
     };
+    aiRivals.forEach((ai, idx) => {
+      ai.wpIdx = 1 % route.length; ai.lap = 1;
+      ai.pos = [p0[0] - (idx + 1) * 8 * Math.cos(yaw * DEG), p0[1] - (idx + 1) * 8 * Math.sin(yaw * DEG), 0.04];
+      ai.yawDeg = yaw;
+    });
     sim.camPos = [p0[0] - Math.cos(yaw * DEG) * 5.6, p0[1] - Math.sin(yaw * DEG) * 5.6, 2.0];
+  }
+
+  function getLiveStandings() {
+    const route = getActiveRoute();
+    const score = (lap, nextCp, pos) => {
+      const cp = route[nextCp % route.length];
+      const d = Math.hypot(cp[0] - pos[0], cp[1] - pos[1]);
+      return lap * 100000 + ((nextCp === 0 ? route.length : nextCp) * 1000) - d;
+    };
+    const rows = [{ isPlayer: true, name: 'You', spd: sim.car.speedMs * 3.6, sc: score(sim.race.lap, sim.race.nextCp, sim.car.pos) }];
+    aiRivals.forEach(ai => rows.push({ isPlayer: false, name: ai.name, spd: ai.speedMs * 3.6, sc: score(ai.lap, ai.wpIdx, ai.pos) }));
+    rows.sort((a, b) => b.sc - a.sc);
+    const rank = rows.findIndex(r => r.isPlayer) + 1;
+    const suf = rank === 1 ? 'st' : (rank === 2 ? 'nd' : (rank === 3 ? 'rd' : 'th'));
+    return { rank, posText: `${rank}${suf} / ${rows.length}`, rows };
+  }
+
+  function preventCameraCollision(carPos, camPos) {
+    let out = [camPos[0], camPos[1], Math.max(0.42, camPos[2])];
+    for (const b of BUILDING_COLLIDERS) {
+      const hw = b.w * 0.5 + 0.9, hd = b.d * 0.5 + 0.9;
+      if (out[2] < b.h && Math.abs(out[0] - b.cx) < hw && Math.abs(out[1] - b.cy) < hd) {
+        out[0] = carPos[0] + (out[0] - carPos[0]) * 0.45;
+        out[1] = carPos[1] + (out[1] - carPos[1]) * 0.45;
+        out[2] = Math.max(out[2], 1.45);
+      }
+    }
+    return out;
   }
   resetTrackCar();
 
@@ -1272,6 +1394,14 @@
     // Check contextual [F] interaction target (Dealership, Garage, Vehicle, NPC Contact)
     const actorPos = sim.onFoot ? sim.playerChar.pos : sim.car.pos;
     sim.interactPrompt = null;
+    // Service Centres repair & tune smoothly on drive-in; Dealerships/Garages prompt [F]
+    for (const sc of SERVICE_CENTRES) {
+      if (Math.hypot(actorPos[0] - sc.pos[0], actorPos[1] - sc.pos[1]) < 13) {
+        if (sim.car.integrity < 0.99) sim.car.integrity = Math.min(1.0, sim.car.integrity + 0.25 * dt);
+        if (!sim.interactPrompt) sim.interactPrompt = `[F] Service & Upgrade at ${sc.name}`;
+        break;
+      }
+    }
     for (const d of DEALERSHIPS) {
       if (Math.hypot(actorPos[0] - d.pos[0], actorPos[1] - d.pos[1]) < 15) {
         sim.interactPrompt = `[F] Browse ${d.name}`;
@@ -1360,7 +1490,10 @@
     const accelForce = hasFuel ? (stats.hp * 745.7) / Math.max(9, speed + 9) / c.weight : 0;
     let ax = 0;
     sim.car.brakePressure = clamp(brk + (hb ? 0.85 : 0), 0, 1);
-    if (!sim.onFoot) {
+    const countdownActive = !sim.activeMission && sim.raceMode !== 'freeroam' && sim.race.countdown > 0;
+    if (countdownActive) sim.race.countdown = Math.max(0, sim.race.countdown - dt);
+
+    if (!sim.onFoot && !countdownActive) {
       if (thr > 0.05 && hasFuel) {
         ax += clamp(accelForce * thr * (canNitro ? 1.38 : 1.0) * (0.60 + 0.40 * surfaceGrip), 0, 18.5) * (1 - clamp(speed / maxSpeedMs, 0, 0.98));
       }
@@ -1553,30 +1686,37 @@
       }
     }
 
-    // Race Mode Checkpoint & Match Completion Rewards
+    // Race Mode Checkpoint & Position-Scaled Match Completion Rewards
     const route = getActiveRoute();
-    sim.race.lapTime += dt;
-    sim.race.totalTime += dt;
+    const raceCountingDown = !sim.activeMission && sim.raceMode !== 'freeroam' && sim.race.countdown > 0;
+    if (!raceCountingDown) {
+      sim.race.lapTime += dt;
+      sim.race.totalTime += dt;
+    }
     const cp = route[sim.race.nextCp % route.length];
-    if (!sim.activeMission && sim.raceMode !== 'freeroam' && Math.hypot(sim.car.pos[0] - cp[0], sim.car.pos[1] - cp[1]) <= 18.5) {
+    if (!sim.activeMission && !raceCountingDown && sim.raceMode !== 'freeroam' && Math.hypot(sim.car.pos[0] - cp[0], sim.car.pos[1] - cp[1]) <= 18.5) {
       if (sim.race.nextCp === 0) {
         if (sim.race.bestTime === 0 || sim.race.lapTime < sim.race.bestTime) sim.race.bestTime = sim.race.lapTime;
         sim.race.lapTime = 0;
         if (sim.race.lap >= sim.race.totalLaps) {
-          // Match Finished -> Award Race Prize!
-          const basePrize = sim.raceMode === 'circuit' ? 50000 : (sim.raceMode === 'sprint' ? 35000 : (sim.raceMode === 'drag' ? 28000 : 30000));
+          const st = getLiveStandings();
+          const posMult = st.rank === 1 ? 1.0 : (st.rank === 2 ? 0.65 : (st.rank === 3 ? 0.40 : 0.25));
+          const basePrize = Math.round((sim.raceMode === 'circuit' ? 50000 : (sim.raceMode === 'sprint' ? 35000 : (sim.raceMode === 'drag' ? 28000 : 30000))) * posMult);
           const driftBonus = Math.round(sim.car.driftScore * 3);
           const cleanBonus = sim.car.integrity > 0.9 ? 8000 : 0;
-          sim.wins += 1;
-          awardMatchReward(`1ST PLACE — ${sim.raceMode.toUpperCase()} WIN!`, basePrize + driftBonus + cleanBonus, 500, `Prize $${basePrize.toLocaleString()} + Clean $${cleanBonus.toLocaleString()} + Drift $${driftBonus.toLocaleString()}`);
+          if (st.rank === 1) sim.wins += 1;
+          if (!sim.completedRaces.includes(sim.raceMode)) sim.completedRaces.push(sim.raceMode);
+          awardMatchReward(`${st.posText.split(' ')[0]} PLACE — ${sim.raceMode.toUpperCase()}!`, basePrize + driftBonus + cleanBonus, st.rank === 1 ? 500 : 280, `Prize $${basePrize.toLocaleString()} + Clean $${cleanBonus.toLocaleString()} + Drift $${driftBonus.toLocaleString()}`);
           sim.race.lap = 1;
         } else {
           sim.race.lap += 1;
         }
       } else if ((sim.raceMode === 'sprint' || sim.raceMode === 'drag') && sim.race.nextCp === route.length - 1) {
-        const basePrize = sim.raceMode === 'drag' ? 28000 : 35000;
-        sim.wins += 1;
-        awardMatchReward(`1ST PLACE — ${sim.raceMode.toUpperCase()} FINISH!`, basePrize, 380, `Time ${fmtTime(sim.race.totalTime)} · Prize $${basePrize.toLocaleString()}`);
+        const st = getLiveStandings();
+        const basePrize = Math.round((sim.raceMode === 'drag' ? 28000 : 35000) * (st.rank === 1 ? 1.0 : 0.55));
+        if (st.rank === 1) sim.wins += 1;
+        if (!sim.completedRaces.includes(sim.raceMode)) sim.completedRaces.push(sim.raceMode);
+        awardMatchReward(`${st.posText.split(' ')[0]} PLACE — ${sim.raceMode.toUpperCase()} FINISH!`, basePrize, 380, `Time ${fmtTime(sim.race.totalTime)} · Prize $${basePrize.toLocaleString()}`);
         resetTrackCar();
         return;
       }
@@ -1584,6 +1724,7 @@
     }
 
     for (const ai of aiRivals) {
+      if (raceCountingDown) continue;
       const tgt = route[ai.wpIdx % route.length];
       const adx = tgt[0] - ai.pos[0], ady = tgt[1] - ai.pos[1];
       if (Math.hypot(adx, ady) < 16) {
@@ -1646,9 +1787,26 @@
       sim.wantedState = 'NONE';
     }
 
+    // Airport Ground Support Vehicles patrol Guarulhos Apron
+    for (const av of airportVehicles) {
+      av.prog += av.dir * av.speedMs * dt;
+      if (av.prog > av.maxP) av.dir = -1;
+      if (av.prog < av.minP) av.dir = 1;
+      av.pos[0] = av.prog;
+      av.spin = (av.spin + (av.speedMs / 0.34) * dt) % (2 * Math.PI);
+    }
+
     for (const npc of npcs) {
       const dn = Math.hypot(npc.pos[0] - targetRef[0], npc.pos[1] - targetRef[1]);
-      if (dn < 14 && speed > 10 && npc.role === 'citizen') {
+      if (npc.isCrosswalk) {
+        const walkOk = sim.signalPhase === 'NS';
+        if (walkOk && dn > 10) {
+          npc.walkPhase += dt * 5.2;
+          npc.pos[1] += npc.crossDir * npc.speed * dt;
+          if (Math.abs(npc.pos[1] - npc.homeY) > 28) npc.crossDir *= -1;
+          npc.yawDeg = npc.crossDir > 0 ? 90 : -90;
+        }
+      } else if (dn < 14 && speed > 10 && npc.role === 'citizen') {
         const away = Math.atan2(npc.pos[1] - targetRef[1], npc.pos[0] - targetRef[0]) * RAD;
         npc.yawDeg = away;
         npc.pos[0] += Math.cos(away * DEG) * 3.4 * dt;
@@ -1695,6 +1853,10 @@
       if (tc.prog < tc.minP) tc.prog = tc.maxP;
       tc.pos[0] = tc.axis === 'x' ? tc.prog : (tc.laneCoord + tc.laneOffset + tc.laneShift);
       tc.pos[1] = tc.axis === 'x' ? (tc.laneCoord - tc.laneOffset - tc.laneShift) : tc.prog;
+      // If wrapping landed near player car, nudge cleanly ahead so traffic never spawns on player
+      if (Math.hypot(tc.pos[0] - sim.car.pos[0], tc.pos[1] - sim.car.pos[1]) < 9.0 && curSpd > 0) {
+        tc.prog += tc.dir * 26;
+      }
       tc.spin = (tc.spin + (curSpd / 0.34) * dt) % (2 * Math.PI);
 
       if (!sim.onFoot && distToPlayer < 2.6) {
@@ -1723,30 +1885,34 @@
 
     const carQ = quatFromYawPitchRoll(sim.car.pitchDeg, sim.car.yawDeg, sim.car.rollDeg);
     if (!sim.onFoot && !sim.menuActive) {
-      if (sim.camMode === 0) {
-        const distBack = 5.4 + speedNorm * 0.95 + (canNitro ? 0.45 : 0);
+      if (sim.camMode === 0 || sim.camMode === 1) {
+        const isClose = sim.camMode === 1;
+        const distBack = (isClose ? 3.85 : 5.65) + speedNorm * (isClose ? 0.65 : 1.05) + (canNitro ? 0.45 : 0);
+        const camH = isClose ? 1.55 : 2.04;
         const lookYawRad = (sim.car.yawDeg + sim.lookYaw) * DEG;
-        const ideal = [sim.car.pos[0] - Math.cos(lookYawRad) * distBack, sim.car.pos[1] - Math.sin(lookYawRad) * distBack, sim.car.pos[2] + 1.94];
-        sim.camPos = sim.camPos.map((v, idx) => lerp(v, ideal[idx], clamp(dt * 12, 0, 1)));
+        const ideal = [sim.car.pos[0] - Math.cos(lookYawRad) * distBack, sim.car.pos[1] - Math.sin(lookYawRad) * distBack, sim.car.pos[2] + camH];
+        const smoothed = sim.camPos.map((v, idx) => lerp(v, ideal[idx], clamp(dt * 12, 0, 1)));
+        sim.camPos = preventCameraCollision(sim.car.pos, smoothed);
         const dir = [sim.car.pos[0] - sim.camPos[0], sim.car.pos[1] - sim.camPos[1], sim.car.pos[2] + 0.88 - sim.camPos[2]];
         sim.camRot = quatFromYawPitchRoll(Math.atan2(dir[2], Math.hypot(dir[0], dir[1])) * RAD, Math.atan2(dir[1], dir[0]) * RAD, 0);
-        sim.camFov = lerp(sim.camFov, 64 + speedNorm * 16 + (canNitro ? 7 : 0), dt * 10);
-      } else if (sim.camMode === 1) {
+        sim.camFov = lerp(sim.camFov, (isClose ? 68 : 63) + speedNorm * 16 + (canNitro ? 7 : 0), dt * 10);
+      } else if (sim.camMode === 2) {
         const off = quatRotate(carQ, [-0.18, -0.36, 0.94]);
         sim.camPos = [sim.car.pos[0] + off[0], sim.car.pos[1] + off[1], sim.car.pos[2] + off[2]];
         sim.camRot = quatFromYawPitchRoll(sim.car.pitchDeg + sim.lookPitch, sim.car.yawDeg + sim.lookYaw, sim.car.rollDeg);
         sim.camFov = 74 + speedNorm * 8;
-      } else if (sim.camMode === 2) {
+      } else if (sim.camMode === 3) {
         const off = quatRotate(carQ, [0.45, 0, 1.06]);
         sim.camPos = [sim.car.pos[0] + off[0], sim.car.pos[1] + off[1], sim.car.pos[2] + off[2]];
         sim.camRot = carQ; sim.camFov = 72 + speedNorm * 12;
-      } else if (sim.camMode === 3) {
+      } else if (sim.camMode === 4) {
         const off = quatRotate(carQ, [2.15, 0, 0.44]);
         sim.camPos = [sim.car.pos[0] + off[0], sim.car.pos[1] + off[1], sim.car.pos[2] + off[2]];
         sim.camRot = carQ; sim.camFov = 82 + speedNorm * 14;
       } else {
         const t = performance.now() * 0.0005;
-        sim.camPos = [sim.car.pos[0] + Math.cos(t) * 6.5, sim.car.pos[1] + Math.sin(t) * 6.5, sim.car.pos[2] + 1.70];
+        const orb = [sim.car.pos[0] + Math.cos(t) * 6.5, sim.car.pos[1] + Math.sin(t) * 6.5, sim.car.pos[2] + 1.75];
+        sim.camPos = preventCameraCollision(sim.car.pos, orb);
         const dir = [sim.car.pos[0] - sim.camPos[0], sim.car.pos[1] - sim.camPos[1], sim.car.pos[2] + 0.65 - sim.camPos[2]];
         sim.camRot = quatFromYawPitchRoll(Math.atan2(dir[2], Math.hypot(dir[0], dir[1])) * RAD, Math.atan2(dir[1], dir[0]) * RAD, 0);
         sim.camFov = 56;
@@ -1815,8 +1981,9 @@
       wantedStars: sim.wantedStars, wantedState: sim.wantedState,
       onFoot: sim.onFoot, playerChar: sim.playerChar, interactPrompt: sim.interactPrompt,
       dialogueBanner: sim.dialogueBanner,
-      completedMissions: sim.completedMissions, ownedGarages: sim.ownedGarages,
-      unlockedAchievements: sim.unlockedAchievements,
+      completedMissions: sim.completedMissions, completedRaces: sim.completedRaces, ownedGarages: sim.ownedGarages,
+      unlockedAchievements: sim.unlockedAchievements, hasExistingSave: sim.hasExistingSave,
+      raceCountdown: sim.race.countdown, standings: getLiveStandings().rows,
       controls: sim.controls,
       nearestBunkDist: Math.round(nearPBState.dist),
       nearestBunkPos: nearPBState.bunk.pos,
@@ -1857,6 +2024,7 @@
       remote: aiList[0], opponents: aiList, traffic: trafficList,
       parked: parkedCars.map(pk => ({ pos: pk.pos, rot: quatFromYawPitchRoll(0, pk.yawDeg, 0), color: pk.color, wheels: [0,1,2,3].map(()=>({steer:0,spin:0,susp:0})) })),
       emergency: emergencyUnits.map(em => ({ pos: em.pos, rot: quatFromYawPitchRoll(0, em.dir > 0 ? (em.axis==='x'?0:90) : (em.axis==='x'?180:-90), 0), wheels: [0,1,2,3].map(()=>({steer:0,spin:em.spin,susp:0})) })),
+      airportVehicles: airportVehicles.map(av => ({ pos: av.pos, rot: quatFromYawPitchRoll(0, av.dir > 0 ? 0 : 180, 0), wheels: [0,1,2,3].map(()=>({steer:0,spin:av.spin,susp:0})) })),
       npcs: npcs.filter(n => {
         const refP = sim.onFoot ? sim.playerChar.pos : sim.car.pos;
         return Math.hypot(n.pos[0] - refP[0], n.pos[1] - refP[1]) < 240;
@@ -1875,7 +2043,7 @@
         gear: sim.car.gear === -1 ? 'R' : (sim.car.gear === 0 ? 'N' : String(sim.car.gear)),
         trans: sim.car.manualMode ? 'MANUAL' : 'AUTO',
         nitro: sim.car.nitro,
-        posText: sim.activeMission ? 'MISSION' : (sim.raceMode === 'drift' ? `${Math.round(sim.car.driftScore)} PTS` : (sim.raceMode === 'freeroam' ? 'FREE ROAM' : '1st / 6')),
+        posText: sim.activeMission ? 'MISSION' : (sim.raceMode === 'drift' ? `${Math.round(sim.car.driftScore)} PTS` : (sim.raceMode === 'freeroam' ? 'FREE ROAM' : getLiveStandings().posText)),
         lapText: sim.activeMission ? `${sim.missionTimeLeft.toFixed(1)}s LEFT` : (sim.raceMode === 'drift' ? `TARGET ${sim.race.driftTarget}` : (sim.raceMode === 'freeroam' ? (sim.activeCityName || 'BRASIL HORIZON') : `LAP ${sim.race.lap} / ${sim.race.totalLaps}`)),
         lapTime: fmtTime(sim.race.lapTime),
         bestTime: sim.race.bestTime > 0 ? fmtTime(sim.race.bestTime) : '--:--.---',
@@ -1953,10 +2121,17 @@
       resetTrackCar(m.startPos, 0);
       return { ok: true };
     }
+    if (a === 'newGame') { resetCareerProgress(true); return { ok: true }; }
+    if (a === 'resetProgress') { resetCareerProgress(false); return { ok: true }; }
     if (a === 'toggleOnFoot') {
       if (sim.screen !== 'drive') return { ok: false };
       const actorPos = sim.onFoot ? sim.playerChar.pos : sim.car.pos;
-      // Check Dealership / Garage interactions first
+      for (const sc of SERVICE_CENTRES) {
+        if (Math.hypot(actorPos[0] - sc.pos[0], actorPos[1] - sc.pos[1]) < 15) {
+          sim.car.integrity = 1.0; sim.screen = 'garage'; sim.menuActive = false; return { ok: true, screen: 'garage' };
+        }
+      }
+      // Check Dealership / Garage interactions
       for (const d of DEALERSHIPS) {
         if (Math.hypot(actorPos[0] - d.pos[0], actorPos[1] - d.pos[1]) < 15) {
           sim.screen = 'garage'; sim.menuActive = false; return { ok: true, screen: 'garage' };
@@ -2036,7 +2211,7 @@
       sim.gpsTarget = tgt;
       return { ok: true };
     }
-    if (a === 'cycleCamera') { sim.camMode = (sim.camMode + 1) % 5; return { ok: true }; }
+    if (a === 'cycleCamera') { sim.camMode = (sim.camMode + 1) % 6; return { ok: true }; }
     if (a === 'toggleTrans') { sim.car.manualMode = !sim.car.manualMode; return { ok: true }; }
     if (a === 'shiftUp') { sim.car.gear = Math.min(c.gears.length, sim.car.gear + 1); return { ok: true }; }
     if (a === 'shiftDown') { sim.car.gear = Math.max(-1, sim.car.gear - 1); return { ok: true }; }
@@ -2054,7 +2229,12 @@
       if (!c.owned) return { ok: false, msg: 'Purchase vehicle before driving' };
       resetTrackCar(); sim.screen = 'drive'; sim.meshVersion++; return { ok: true };
     }
-    if (a === 'garageSelect') { sim.selectedId = body.vehicleId; sim.meshVersion++; return { ok: true }; }
+    if (a === 'garageSelect') {
+      sim.selectedId = body.vehicleId; sim.meshVersion++;
+      const selCar = CATALOG.find(x => x.id === sim.selectedId);
+      if (selCar && selCar.owned) saveCareer();
+      return { ok: true };
+    }
     if (a === 'garageCompare') { sim.compareId = body.vehicleId; return { ok: true }; }
     if (a === 'garageAddCredits') { sim.credits += 100000; saveCareer(); return { ok: true }; }
     if (a === 'garageBuy') {
@@ -2168,7 +2348,9 @@
         return {
           cityStreets: CITY_STREETS, highways: HIGHWAY_SEGMENTS, cities: WORLD_CITIES,
           petrolBunks: PETROL_BUNKS, tunnels: TUNNELS, bridges: BRIDGES, stuntRamps: STUNT_RAMPS,
-          dealerships: DEALERSHIPS, garages: GARAGES, parkingLots: PARKING_LOTS, achievements: ACHIEVEMENTS_DEF,
+          dealerships: DEALERSHIPS, garages: GARAGES, parkingLots: PARKING_LOTS,
+          serviceCentres: SERVICE_CENTRES, parkingBuildings: PARKING_BUILDINGS,
+          achievements: ACHIEVEMENTS_DEF,
           cityBlocks: CITY_BLOCKS, raceRoutes: RACE_ROUTES,
           customRoadPolylines, centerline: route, regions: WORLD_REGIONS, missions: MISSIONS,
           checkpoints: route.map((pos, index) => ({ index, pos })),
