@@ -236,10 +236,12 @@
   <div id="worldMapModal" class="modal-backdrop hidden">
     <div class="modal-card world-map-card glass-panel">
       <div class="modal-head">
-        <h2>APEX HORIZON — WORLD MAP &amp; SPAWN SELECTOR</h2>
+        <h2>BRASIL HORIZON — WORLD MAP &amp; SPAWN SELECTOR</h2>
         <div class="row-inline">
           <button id="btnMapModeSpawn" class="mini-btn active">CLICK MAP: SPAWN &amp; DRIVE HERE</button>
           <button id="btnMapModeGps" class="mini-btn">CLICK MAP: SET GPS ROUTE</button>
+          <button id="btnImportGeoJson" class="mini-btn" title="Import OpenStreetMap .geojson roads of any Brazilian city">IMPORT BRAZIL .GEOJSON</button>
+          <input type="file" id="geoJsonFileInput" accept=".geojson,.json" class="hidden" />
           <button id="btnCloseMap" class="mini-btn">✕ CLOSE [M]</button>
         </div>
       </div>

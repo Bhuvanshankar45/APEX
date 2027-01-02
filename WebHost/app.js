@@ -155,10 +155,15 @@
 
   vec3 sampleEnvReflection(vec3 R, vec3 L1) {
     float up = clamp(R.y * 0.5 + 0.5, 0.0, 1.0);
-    vec3 env = mix(uHorizonColor * 0.9, uSkyColor * 1.18, pow(up, 0.6));
+    vec3 env = mix(uHorizonColor * 0.85, uSkyColor * 1.25, pow(up, 0.55));
+    // Crisp horizon glow ribbon + Forza/GT7 studio overhead softbox strip on clearcoat & glass
+    float horizonBand = exp(-abs(R.y) * 14.0) * (1.0 - uNightFactor * 0.55);
+    env += mix(uHorizonColor, vec3(1.0, 0.96, 0.90), 0.45) * horizonBand * 0.65;
+    float studioStrip = smoothstep(0.62, 0.88, R.y) * smoothstep(0.35, 0.95, abs(R.x));
+    env += vec3(0.92, 0.96, 1.05) * studioStrip * 0.38;
     float sd = max(dot(R, L1), 0.0);
-    env += vec3(1.4, 1.25, 1.0) * pow(sd, 48.0) * (1.0 - uNightFactor * 0.7);
-    if (R.y < 0.0) env *= 0.42;
+    env += vec3(1.5, 1.32, 1.05) * pow(sd, 56.0) * (1.0 - uNightFactor * 0.65);
+    if (R.y < 0.0) env *= 0.48;
     return env;
   }
 
@@ -514,7 +519,7 @@
 
   const skyDomeMesh = makeSkySphere();
   const unitBoxMesh = makeBoxMesh(0, 0, 0, 0.5, 0.5, 0.5);
-  const floorMesh = makeBoxMesh(0, 0, -0.05, 1100, 1100, 0.05);
+  const floorMesh = makeBoxMesh(0, 0, -0.05, 2200, 2200, 0.05);
   const shadowMesh = makeBoxMesh(0, 0, 0.025, 2.25, 0.96, 0.005);
   const turntableMesh = makeBoxMesh(0, 0, -0.04, 3.0, 3.0, 0.04);
 
@@ -526,6 +531,7 @@
   let cityBeachMesh=null, cityOceanMesh=null, cityNeonSignMesh=null;
   let cityMountainMesh=null, cityPierMesh=null, cityYachtMesh=null, cityPalmLeafMesh=null, cityBridgeMesh=null;
   let cityAwningRedMesh=null, cityAwningTealMesh=null, cityAwningAmberMesh=null, cityPropsMesh=null, cityShopSignMesh=null;
+  let cityLandmarkWhiteMesh=null;
   let buildingGroups = [], cpMeshes = [];
   let playerMeshes=null, remoteMeshes=null, garageCarMesh=null, loadedMeshVersion=-1;
   const customGlbChassisByVehicle = {};
@@ -540,6 +546,7 @@
     const bhV=[],bhN=[],bhT=[], ocV=[],ocN=[],ocT=[], nsV=[],nsN=[],nsT=[];
     const mtV=[],mtN=[],mtT=[], prV=[],prN=[],prT=[], ytV=[],ytN=[],ytT=[], plV=[],plN=[],plT=[], brV=[],brN=[],brT=[];
     const awRV=[],awRN=[],awRT=[], awTV=[],awTN=[],awTT=[], awAV=[],awAN=[],awAT=[], prpV=[],prpN=[],prpT=[], ssnV=[],ssnN=[],ssnT=[];
+    const lmV=[],lmN=[],lmT=[];
 
     const pushQuad = (vA, nA, tA, a0, a1, a2, a3) => {
       const b = vA.length / 3; vA.push(...a0, ...a1, ...a2, ...a3);
@@ -585,19 +592,28 @@
       }
     }
 
-    // Intersections: Zebra Crosswalks + Traffic Signal Gantries
-    const avs = [-320, -160, 0, 160, 320];
+    // Intersections: Zebra Crosswalks + Traffic Signal Gantries across full 9x9 Brazil Grid
+    const avs = [-640, -480, -320, -160, 0, 160, 320, 480, 640];
     for (const ix of avs) {
       for (const iy of avs) {
         for (let k=-6; k<=6; k+=2.2) {
           pushQuad(cV,cN,cT, [ix+12, iy+k-0.4, 0.026], [ix+15.5, iy+k-0.4, 0.026], [ix+15.5, iy+k+0.4, 0.026], [ix+12, iy+k+0.4, 0.026]);
           pushQuad(cV,cN,cT, [ix-15.5, iy+k-0.4, 0.026], [ix-12, iy+k-0.4, 0.026], [ix-12, iy+k+0.4, 0.026], [ix-15.5, iy+k+0.4, 0.026]);
         }
-        // Overhead traffic signal gantry at each intersection
         buildBoxArrays(lpV, lpN, lpT, ix + 11.5, iy - 11.5, 3.1, 0.16, 0.16, 3.1);
         buildBoxArrays(lpV, lpN, lpT, ix + 11.5, iy - 5.5, 6.0, 0.18, 6.0, 0.18);
         buildBoxArrays(sgV, sgN, sgT, ix + 11.5, iy - 4.0, 5.7, 0.22, 0.22, 0.22);
         buildBoxArrays(srV, srN, srT, ix + 11.5, iy - 7.5, 5.7, 0.22, 0.22, 0.22);
+      }
+    }
+    // Render Imported OpenStreetMap Brazil GeoJSON Polylines (if any)
+    for (const poly of (world.customRoadPolylines || [])) {
+      for (let i = 0; i + 1 < poly.length; i++) {
+        const a = poly[i], b = poly[i+1];
+        const dx = b[0]-a[0], dy = b[1]-a[1], len = Math.hypot(dx, dy);
+        if (len < 0.5) continue;
+        const nx = (-dy/len)*6.0, ny = (dx/len)*6.0;
+        pushQuad(rV,rN,rT, [a[0]-nx, a[1]-ny, 0.02], [b[0]-nx, b[1]-ny, 0.02], [b[0]+nx, b[1]+ny, 0.02], [a[0]+nx, a[1]+ny, 0.02]);
       }
     }
 
@@ -610,8 +626,8 @@
 
     for (const blk of (world.cityBlocks || [])) {
       buildBoxArrays(sV, sN, sT, blk.cx, blk.cy, 0.07, blk.w*0.5, blk.d*0.5, 0.07);
+      buildBoxArrays(pV, pN, pT, blk.cx, blk.cy, 0.12, blk.w*0.46, blk.d*0.46, 0.04);
       if (blk.isPark) {
-        buildBoxArrays(pV, pN, pT, blk.cx, blk.cy, 0.12, blk.w*0.47, blk.d*0.47, 0.04);
         for (let tx=-42; tx<=42; tx+=28) {
           for (let ty=-42; ty<=42; ty+=28) {
             buildBoxArrays(trV, trN, trT, blk.cx+tx, blk.cy+ty, 2.2, 0.35, 0.35, 2.2);
@@ -620,7 +636,7 @@
           }
         }
       } else {
-        // Avenue sidewalk planters & street trees lining each block
+        // Clean manicured avenues lined with sidewalk trees & coastal planters (no buildings rendered)
         for (const pxOff of [-38, 0, 38]) {
           for (const pySide of [-blk.d*0.47, blk.d*0.47]) {
             buildBoxArrays(trV, trN, trT, blk.cx + pxOff, blk.cy + pySide, 2.0, 0.24, 0.24, 2.0);
@@ -628,68 +644,49 @@
             buildBoxArrays(prpV, prpN, prpT, blk.cx + pxOff + 5.0, blk.cy + pySide, 0.4, 1.1, 0.45, 0.35);
           }
         }
-        // Fuel / Nitro Pit Station in corner slot
-        if (blk.isGasBlock && blk.gasPos) {
-          const [gx, gy] = blk.gasPos;
-          buildBoxArrays(prpV, prpN, prpT, gx, gy, 5.2, 13.0, 10.0, 0.45);
-          buildBoxArrays(ssnV, ssnN, ssnT, gx, gy - 10.2, 5.2, 12.6, 0.25, 0.42);
-          for (const px of [-8, 8]) {
-            for (const py of [-6, 6]) buildBoxArrays(lpV, lpN, lpT, gx+px, gy+py, 2.6, 0.35, 0.35, 2.6);
-          }
-          for (const py of [-3.5, 3.5]) {
-            buildBoxArrays(awRV, awRN, awRT, gx - 3.5, gy + py, 1.1, 0.8, 0.55, 1.1);
-            buildBoxArrays(awRV, awRN, awRT, gx + 3.5, gy + py, 1.1, 0.8, 0.55, 1.1);
-          }
-        }
-        // Diverse Shops, Cafes, Apartments & Skyscrapers
-        for (const b of blk.buildings) {
-          const bk = bStyleBuckets[b.style % 4];
-          const podH = Math.min(6.2, b.h * 0.42);
-          buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, podH*0.5, b.w*0.50, b.d*0.50, podH*0.5);
-          buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, b.h*0.5, b.w*0.44, b.d*0.44, b.h*0.5);
-          buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, b.h+1.8, b.w*0.26, b.d*0.26, 1.8);
-          buildBoxArrays(prpV, prpN, prpT, b.x - b.w*0.14, b.y + b.d*0.12, b.h+0.8, 1.4, 1.4, 0.8);
-          if (b.h > 50) {
-            buildBoxArrays(bk.v, bk.n, bk.t, b.x, b.y, b.h+7.5, 0.42, 0.42, 4.8);
-            buildBoxArrays(nsV, nsN, nsT, b.x, b.y + b.d*0.45, 14.5, b.w*0.30, 0.25, 2.0);
-          }
-        }
-        // Street-Facing Shop Awnings & Illuminated Shop Signs
-        for (const sh of (blk.shops || [])) {
-          const awTgt = sh.awningTint === 0 ? [awRV, awRN, awRT] : (sh.awningTint === 1 ? [awTV, awTN, awTT] : [awAV, awAN, awAT]);
-          buildBoxArrays(awTgt[0], awTgt[1], awTgt[2], sh.x, sh.y, 4.0, sh.w*0.45, 1.4, 0.22);
-          buildBoxArrays(ssnV, ssnN, ssnT, sh.x, sh.y, 5.1, sh.w*0.34, 0.20, 0.48);
-        }
       }
     }
 
-    // Bayfront Coastline Beach & GTA V Ocean Water + Coastal Pier, Yachts, Palm Trees & Distant Mountains
-    pushQuad(bhV,bhN,bhT, [440,-1050,0.008], [492,-1050,0.008], [492,1050,0.008], [440,1050,0.008]);
-    pushQuad(ocV,ocN,ocT, [490,-1150,0.012], [1150,-1150,0.012], [1150,1150,0.012], [490,1150,0.012]);
+    // Copacabana Beach & Atlantic Ocean + Pier, Yachts, Palms, Corcovado Cristo Redentor, Sugarloaf, MASP & Brasília Twin Towers
+    pushQuad(bhV,bhN,bhT, [700,-1600,0.008], [755,-1600,0.008], [755,1600,0.008], [700,1600,0.008]);
+    pushQuad(ocV,ocN,ocT, [752,-1800,0.012], [1950,-1800,0.012], [1950,1800,0.012], [752,1800,0.012]);
 
-    buildBoxArrays(prV, prN, prT, 540, 160, 0.9, 65, 7.5, 0.25);
-    for (let px = 485; px <= 595; px += 14) {
+    buildBoxArrays(prV, prN, prT, 800, 160, 0.9, 68, 8.0, 0.25);
+    for (let px = 740; px <= 860; px += 14) {
       buildBoxArrays(prV, prN, prT, px, 153.5, 0.45, 0.35, 0.35, 0.5);
       buildBoxArrays(prV, prN, prT, px, 166.5, 0.45, 0.35, 0.35, 0.5);
       buildBoxArrays(lbV, lbN, lbT, px, 153.5, 2.3, 0.25, 0.25, 0.25);
     }
-    for (const [yx, yy] of [[565, 40], [620, 260], [540, -140]]) {
+    for (const [yx, yy] of [[830, 40], [895, 280], [810, -160], [860, 460]]) {
       buildBoxArrays(ytV, ytN, ytT, yx, yy, 1.0, 9.5, 2.6, 0.9);
       buildBoxArrays(ytV, ytN, ytT, yx - 1.5, yy, 2.5, 4.8, 1.9, 0.85);
     }
-    for (let py = -420; py <= 420; py += 28) {
-      buildBoxArrays(trV, trN, trT, 434, py, 4.2, 0.24, 0.24, 4.2);
+    for (let py = -640; py <= 640; py += 28) {
+      buildBoxArrays(trV, trN, trT, 694, py, 4.2, 0.24, 0.24, 4.2);
       for (let a = 0; a < 5; a++) {
         const ang = (a / 5) * Math.PI * 2;
-        buildBoxArrays(plV, plN, plT, 434 + Math.cos(ang)*1.8, py + Math.sin(ang)*1.8, 8.2, 1.8, 0.55, 0.14);
+        buildBoxArrays(plV, plN, plT, 694 + Math.cos(ang)*1.8, py + Math.sin(ang)*1.8, 8.2, 1.8, 0.55, 0.14);
       }
     }
-    for (let k = 0; k < 26; k++) {
-      const ang = (k / 26) * Math.PI * 2;
-      const mx = Math.cos(ang) * 780 - 150, my = Math.sin(ang) * 780;
-      if (mx > 430) continue;
-      buildConeArrays(mtV, mtN, mtT, mx, my, -0.5, 130 + (k % 3) * 35, 110 + (k % 4) * 32, 10);
+    // Serra do Mar & Amazon Mountain Ring
+    for (let k = 0; k < 32; k++) {
+      const ang = (k / 32) * Math.PI * 2;
+      const mx = Math.cos(ang) * 1120 - 140, my = Math.sin(ang) * 1120;
+      if (mx > 670) continue;
+      buildConeArrays(mtV, mtN, mtT, mx, my, -0.5, 165 + (k % 3) * 40, 125 + (k % 4) * 36, 10);
     }
+    // Rio Landmarks: Corcovado Mountain + Cristo Redentor + Sugarloaf Peak (Pão de Açúcar)
+    buildConeArrays(mtV, mtN, mtT, 815, 520, -0.5, 95, 130, 12);
+    buildBoxArrays(lmV, lmN, lmT, 815, 520, 146, 2.6, 2.6, 16);
+    buildBoxArrays(lmV, lmN, lmT, 815, 520, 155, 2.0, 15.0, 2.0);
+    buildConeArrays(mtV, mtN, mtT, 890, -280, -0.5, 78, 108, 14);
+    // São Paulo Av. Paulista MASP Red Museum Portal + Brasília Congress Twin Towers
+    buildBoxArrays(awRV, awRN, awRT, 0, -24, 12.0, 18.0, 5.5, 2.6);
+    buildBoxArrays(awRV, awRN, awRT, -16, -24, 6.0, 1.4, 5.2, 6.0);
+    buildBoxArrays(awRV, awRN, awRT,  16, -24, 6.0, 1.4, 5.2, 6.0);
+    buildBoxArrays(lmV, lmN, lmT, 0, -496, 38.0, 7.0, 5.0, 38.0);
+    buildBoxArrays(lmV, lmN, lmT, 0, -464, 38.0, 7.0, 5.0, 38.0);
+    // Elevated Highway Overpasses
     buildBoxArrays(brV, brN, brT, -80, 0, 7.6, 4.2, 18.0, 0.6);
     buildBoxArrays(brV, brN, brT, -80, -14, 3.8, 0.9, 0.9, 3.8);
     buildBoxArrays(brV, brN, brT, -80, 14, 3.8, 0.9, 0.9, 3.8);
@@ -719,6 +716,7 @@
     cityAwningAmberMesh = awAV.length ? uploadMesh({ verts:awAV, norms:awAN, tris:awAT, section:0 }) : null;
     cityPropsMesh = prpV.length ? uploadMesh({ verts:prpV, norms:prpN, tris:prpT, section:0 }) : null;
     cityShopSignMesh = ssnV.length ? uploadMesh({ verts:ssnV, norms:ssnN, tris:ssnT, section:0 }) : null;
+    cityLandmarkWhiteMesh = lmV.length ? uploadMesh({ verts:lmV, norms:lmN, tris:lmT, section:0 }) : null;
     buildingGroups = bStyleBuckets.filter(b => b.v.length>0).map(b => ({ color:b.color, mesh:uploadMesh({ verts:b.v, norms:b.n, tris:b.t, section:0 }) }));
     cpMeshes = world.checkpoints || [];
   }
@@ -1015,52 +1013,62 @@
     document.getElementById('btnMapModeSpawn').classList.remove('active');
   };
 
+  document.getElementById('btnImportGeoJson').onclick = () => document.getElementById('geoJsonFileInput').click();
+  document.getElementById('geoJsonFileInput').onchange = async e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    try {
+      const gj = JSON.parse(await f.text());
+      const pts = [];
+      (gj.features || []).forEach(ft => {
+        if (ft.geometry && ft.geometry.type === 'LineString') pts.push(ft.geometry.coordinates);
+      });
+      if (!pts.length || !pts[0].length) throw new Error('No LineString roads found in GeoJSON');
+      const [lon0, lat0] = pts[0][0];
+      const mLat = 111132, mLon = 111320 * Math.cos(lat0 * Math.PI / 180);
+      const polylines = pts.slice(0, 300).map(line => line.map(c => [(c[0]-lon0)*mLon, (c[1]-lat0)*mLat]));
+      await postAction({ action:'importGeoJsonRoads', polylines });
+      await loadWorld();
+    } catch (err) {
+      alert('GeoJSON import error: ' + err.message);
+    }
+    e.target.value = '';
+  };
+
   function drawCityMapBase(ctx, W, H, s, isFull) {
     ctx.fillStyle = '#070f1c'; ctx.fillRect(0, 0, W, H);
     const toMap = p => isFull
-      ? [W*0.5 + (p[0]/560)*(W*0.44), H*0.5 - (p[1]/500)*(H*0.44)]
-      : [W*0.5 + ((p[0]-s.vehicle.pos[0])/220)*(W*0.45), H*0.5 - ((p[1]-s.vehicle.pos[1])/220)*(H*0.45)];
+      ? [W*0.5 + (p[0]/860)*(W*0.44), H*0.5 - (p[1]/820)*(H*0.44)]
+      : [W*0.5 + ((p[0]-s.vehicle.pos[0])/260)*(W*0.45), H*0.5 - ((p[1]-s.vehicle.pos[1])/260)*(H*0.45)];
 
-    // Subtle topographic grid lines
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.06)'; ctx.lineWidth = 1;
-    for (let g = -400; g <= 400; g += 80) {
-      const [gx0, gy0] = toMap([g, 500]), [gx1, gy1] = toMap([g, -500]);
+    for (let g = -720; g <= 720; g += 160) {
+      const [gx0, gy0] = toMap([g, 800]), [gx1, gy1] = toMap([g, -800]);
       ctx.beginPath(); ctx.moveTo(gx0, gy0); ctx.lineTo(gx1, gy1); ctx.stroke();
-      const [hx0, hy0] = toMap([-500, g]), [hx1, hy1] = toMap([500, g]);
+      const [hx0, hy0] = toMap([-800, g]), [hx1, hy1] = toMap([800, g]);
       ctx.beginPath(); ctx.moveTo(hx0, hy0); ctx.lineTo(hx1, hy1); ctx.stroke();
     }
 
-    // Bayfront Coastal Ocean & Sandy Beach
-    const [bx0, by0] = toMap([440, 750]), [bx1, by1] = toMap([492, -750]);
+    // Copacabana Beach & Atlantic Ocean on World Map
+    const [bx0, by0] = toMap([700, 1200]), [bx1, by1] = toMap([755, -1200]);
     ctx.fillStyle = 'rgba(212, 180, 122, 0.45)'; ctx.fillRect(bx0, by0, Math.max(4, bx1 - bx0), by1 - by0);
-    const [ox0, oy0] = toMap([490, 950]), [ox1, oy1] = toMap([950, -950]);
+    const [ox0, oy0] = toMap([752, 1400]), [ox1, oy1] = toMap([1400, -1400]);
     const oGrad = ctx.createLinearGradient(ox0, 0, ox1, 0);
     oGrad.addColorStop(0, 'rgba(14, 92, 148, 0.85)');
     oGrad.addColorStop(1, 'rgba(8, 44, 84, 0.95)');
     ctx.fillStyle = oGrad; ctx.fillRect(ox0, oy0, ox1 - ox0, oy1 - oy0);
 
-    // City Blocks, Parks, Shops & Individual 3D-shaded Building Footprints
+    // Clean Luxury City Blocks, Manicured Lawns & Green Parks (No Cluttered Building Boxes)
     (worldData.cityBlocks || []).forEach(b => {
       const [x0, y0] = toMap([b.cx - b.w*0.5, b.cy + b.d*0.5]), [x1, y1] = toMap([b.cx + b.w*0.5, b.cy - b.d*0.5]);
-      ctx.fillStyle = b.isPark ? 'rgba(22, 92, 56, 0.78)' : 'rgba(20, 30, 46, 0.94)';
+      ctx.fillStyle = b.isPark ? 'rgba(20, 96, 58, 0.84)' : 'rgba(18, 42, 46, 0.86)';
       ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-      if (b.isPark) {
-        ctx.strokeStyle = 'rgba(134, 239, 172, 0.25)'; ctx.lineWidth = 1.2;
-        ctx.strokeRect(x0 + 4, y0 + 4, (x1 - x0) - 8, (y1 - y0) - 8);
-      } else {
-        (b.buildings || []).forEach(bld => {
-          const [bxA, byA] = toMap([bld.x - bld.w*0.48, bld.y + bld.d*0.48]);
-          const [bxB, byB] = toMap([bld.x + bld.w*0.48, bld.y - bld.d*0.48]);
-          ctx.fillStyle = 'rgba(0,0,0,0.45)';
-          ctx.fillRect(bxA + 2, byA + 2, bxB - bxA, byB - byA);
-          ctx.fillStyle = bld.h > 45 ? 'rgba(71, 95, 130, 0.92)' : (bld.h < 18 ? 'rgba(94, 72, 62, 0.88)' : 'rgba(46, 62, 86, 0.90)');
-          ctx.fillRect(bxA, byA, bxB - bxA, byB - byA);
-        });
-        if (b.isGasBlock && b.gasPos) {
-          const [gx, gy] = toMap(b.gasPos);
-          ctx.fillStyle = '#fb923c'; ctx.beginPath(); ctx.arc(gx, gy, isFull ? 5 : 4, 0, Math.PI*2); ctx.fill();
-          if (isFull) { ctx.fillStyle = '#fed7aa'; ctx.font = 'bold 9px sans-serif'; ctx.fillText('GAS/SHOP', gx + 7, gy + 3); }
-        }
+      ctx.strokeStyle = 'rgba(134, 239, 172, 0.16)'; ctx.lineWidth = 1;
+      ctx.strokeRect(x0 + 2, y0 + 2, Math.max(1, (x1 - x0) - 4), Math.max(1, (y1 - y0) - 4));
+      if (b.isGasBlock && b.gasPos) {
+        const [gx, gy] = toMap(b.gasPos);
+        ctx.fillStyle = '#fb923c'; ctx.beginPath(); ctx.arc(gx, gy, isFull ? 5 : 4, 0, Math.PI*2); ctx.fill();
+        if (isFull) { ctx.fillStyle = '#fed7aa'; ctx.font = 'bold 9px sans-serif'; ctx.fillText('PIT STOP', gx + 7, gy + 3); }
       }
     });
 
@@ -1087,10 +1095,10 @@
 
     if (isFull) {
       const roadLabels = [
-        ['HORIZON BLVD', [-240, 8]], ['VINEWOOD AVE', [-152, 230]],
-        ['BAYFRONT HWY', [330, 60]], ['HARBOR WAY', [-312, -230]], ['RUNWAY 27L', [-140, -424]]
+        ['AV. PAULISTA', [-220, 12]], ['AV. ATLÂNTICA', [648, 80]],
+        ['INTERLAGOS GP', [-560, 500]], ['EIXO MONUMENTAL', [-60, -492]], ['GRU RUNWAY 09R', [-340, -726]]
       ];
-      ctx.fillStyle = 'rgba(186, 230, 253, 0.72)'; ctx.font = 'bold 9px sans-serif';
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.78)'; ctx.font = 'bold 9px sans-serif';
       roadLabels.forEach(([lbl, rp]) => { const [lx, ly] = toMap(rp); ctx.fillText(lbl, lx, ly); });
       (worldData.regions || []).forEach(r => {
         const [x,y] = toMap(r.pos);
@@ -1098,7 +1106,7 @@
         ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5; ctx.stroke();
         ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(r.name, x+10, y+4);
       });
-      ctx.fillStyle = '#7ae9ff'; ctx.font = 'bold 12px sans-serif'; ctx.fillText('N ↑', W - 32, 24);
+      ctx.fillStyle = '#7ae9ff'; ctx.font = 'bold 12px sans-serif'; ctx.fillText('N ↑ BRASIL HORIZON', W - 120, 22);
     }
     (s.traffic || []).forEach(tc => { const [tx, ty] = toMap(tc.pos); ctx.fillStyle = 'rgba(226, 232, 240, 0.55)'; ctx.fillRect(tx-2, ty-2, 4, 4); });
     ctx.fillStyle = '#ffd740'; ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI*2); ctx.fill();
@@ -1109,7 +1117,7 @@
   wmCanvas.addEventListener('click', e => {
     const rect = wmCanvas.getBoundingClientRect();
     const cx = ((e.clientX - rect.left) / rect.width) * wmCanvas.width, cy = ((e.clientY - rect.top) / rect.height) * wmCanvas.height;
-    const wx = ((cx - wmCanvas.width*0.5)/(wmCanvas.width*0.44))*560, wy = ((wmCanvas.height*0.5 - cy)/(wmCanvas.height*0.44))*500;
+    const wx = ((cx - wmCanvas.width*0.5)/(wmCanvas.width*0.44))*860, wy = ((wmCanvas.height*0.5 - cy)/(wmCanvas.height*0.44))*820;
     if (mapClickMode === 'spawn') {
       postAction({ action:'fastTravel', pos:[wx, wy, 0], mode:'freeroam' });
       toggleModal('worldMapModal', false);
@@ -1415,7 +1423,7 @@
     const camEyeGL = ueToGlPos(camPosUE);
     const camFwdUE = quatRotateVec(camRotQ, [1,0,0]);
     const camTargetGL = ueToGlPos([camPosUE[0]+camFwdUE[0]*10, camPosUE[1]+camFwdUE[1]*10, camPosUE[2]+camFwdUE[2]*10]);
-    const viewProj = mat4Mul(mat4Perspective(camFov, aspect, 0.15, 2800.0), mat4LookAt(camEyeGL, camTargetGL, [0,1,0]));
+    const viewProj = mat4Mul(mat4Perspective(camFov, aspect, 0.15, 4400.0), mat4LookAt(camEyeGL, camTargetGL, [0,1,0]));
 
     const carPosGL = ueToGlPos(s.vehicle.pos);
     const focusGL = s.screen === 'garage' ? [0, 0, 0] : carPosGL;
@@ -1440,7 +1448,6 @@
       const tRad = s.garage.turntableYaw * Math.PI / 180, tQuat = [0,0,Math.sin(tRad*0.5),Math.cos(tRad*0.5)];
       if (garageCarMesh) drawShadowMeshes(garageCarMesh.chassis, buildModelMatrixUE([0,0,0.08], tQuat));
     } else {
-      for (const grp of buildingGroups) drawShadowMeshes([grp.mesh], idMat);
       if (cityBridgeMesh) drawShadowMeshes([cityBridgeMesh], idMat);
       if (cityPalmLeafMesh) drawShadowMeshes([cityPalmLeafMesh], idMat);
       if (cityTreeLeafMesh) drawShadowMeshes([cityTreeLeafMesh], idMat);
@@ -1507,7 +1514,8 @@
         gl.bindVertexArray(citySidewalkMesh.vao); gl.drawElements(gl.TRIANGLES, citySidewalkMesh.count, citySidewalkMesh.idxType, 0);
       }
       if (cityParkMesh) {
-        gl.uniform4fv(uColor, wp.snow > 0 ? [0.84,0.88,0.94,1] : [0.14,0.32,0.16,1]);
+        gl.uniform4fv(uColor, wp.snow > 0 ? [0.84,0.88,0.94,1] : (isNight ? [0.06,0.16,0.10,1] : [0.14,0.36,0.18,1]));
+        gl.uniform1f(uMetallic, 0.0); gl.uniform1f(uRoughness, 0.94);
         gl.bindVertexArray(cityParkMesh.vao); gl.drawElements(gl.TRIANGLES, cityParkMesh.count, cityParkMesh.idxType, 0);
       }
       if (cityTreeTrunkMesh) {
@@ -1572,25 +1580,12 @@
         gl.bindVertexArray(signalRedMesh.vao); gl.drawElements(gl.TRIANGLES, signalRedMesh.count, signalRedMesh.idxType, 0);
       }
 
-      gl.uniform1i(uMatMode, 1);
-      for (const grp of buildingGroups) {
-        gl.uniform4fv(uColor, grp.color);
-        gl.bindVertexArray(grp.mesh.vao); gl.drawElements(gl.TRIANGLES, grp.mesh.count, grp.mesh.idxType, 0);
-      }
-      if (cityNeonSignMesh) {
-        gl.uniform1i(uMatMode, 0);
-        gl.uniform4fv(uColor, [0.0, 0.88, 1.0, 1.0]); gl.uniform1f(uEmissive, isNight || isSunset ? 2.1 : 0.75);
-        gl.bindVertexArray(cityNeonSignMesh.vao); gl.drawElements(gl.TRIANGLES, cityNeonSignMesh.count, cityNeonSignMesh.idxType, 0);
-        gl.uniform1f(uEmissive, 0);
-      }
+      // Clean open-world look: buildings/storefronts disabled per request; keep sculpted landmarks, plazas & props
       gl.uniform1i(uMatMode, 0); gl.uniform1f(uMetallic, 0.15); gl.uniform1f(uRoughness, 0.65); gl.uniform1f(uEmissive, 0);
-      if (cityAwningRedMesh) { gl.uniform4fv(uColor, [0.85, 0.14, 0.16, 1]); gl.bindVertexArray(cityAwningRedMesh.vao); gl.drawElements(gl.TRIANGLES, cityAwningRedMesh.count, cityAwningRedMesh.idxType, 0); }
-      if (cityAwningTealMesh) { gl.uniform4fv(uColor, [0.08, 0.62, 0.68, 1]); gl.bindVertexArray(cityAwningTealMesh.vao); gl.drawElements(gl.TRIANGLES, cityAwningTealMesh.count, cityAwningTealMesh.idxType, 0); }
-      if (cityAwningAmberMesh) { gl.uniform4fv(uColor, [0.90, 0.56, 0.12, 1]); gl.bindVertexArray(cityAwningAmberMesh.vao); gl.drawElements(gl.TRIANGLES, cityAwningAmberMesh.count, cityAwningAmberMesh.idxType, 0); }
-      if (cityPropsMesh) { gl.uniform4fv(uColor, [0.30, 0.34, 0.40, 1]); gl.bindVertexArray(cityPropsMesh.vao); gl.drawElements(gl.TRIANGLES, cityPropsMesh.count, cityPropsMesh.idxType, 0); }
-      if (cityShopSignMesh) {
-        gl.uniform4fv(uColor, [1.0, 0.72, 0.22, 1]); gl.uniform1f(uEmissive, isNight || isSunset ? 2.2 : 1.0);
-        gl.bindVertexArray(cityShopSignMesh.vao); gl.drawElements(gl.TRIANGLES, cityShopSignMesh.count, cityShopSignMesh.idxType, 0);
+      if (cityLandmarkWhiteMesh) {
+        gl.uniform4fv(uColor, [0.92, 0.92, 0.90, 1]); gl.uniform1f(uMetallic, 0.18); gl.uniform1f(uRoughness, 0.42);
+        gl.uniform1f(uEmissive, isNight ? 0.55 : 0.05);
+        gl.bindVertexArray(cityLandmarkWhiteMesh.vao); gl.drawElements(gl.TRIANGLES, cityLandmarkWhiteMesh.count, cityLandmarkWhiteMesh.idxType, 0);
         gl.uniform1f(uEmissive, 0);
       }
 

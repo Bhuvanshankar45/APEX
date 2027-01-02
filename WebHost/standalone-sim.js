@@ -155,101 +155,107 @@
       tier: idx < 4 ? 'S+' : (idx < 8 ? 'S' : (idx < 11 ? 'A' : 'B'))
     }));
 
-  // ---- GTA-Style Open-World City Street Grid + Airport Runway + Bayfront Ocean ----
-  const AVENUE_COORDS = [-320, -160, 0, 160, 320];
+  // ---- Dense 9x9 Brazil Horizon Open-World Street Grid + Side Streets + Guarulhos Runway + Copacabana Ocean ----
+  const AVENUE_COORDS = [-640, -480, -320, -160, 0, 160, 320, 480, 640];
   const STREET_HALF_WIDTH = 9.0;
-  const CITY_LIMIT = 520;
+  const CITY_LIMIT = 760;
 
   const CITY_STREETS = [];
   for (const y of AVENUE_COORDS) {
-    CITY_STREETS.push({ axis: 'x', coord: y, min: -460, max: 460, halfWidth: y === 0 ? 11.5 : STREET_HALF_WIDTH });
+    CITY_STREETS.push({ axis: 'x', coord: y, min: -680, max: 680, halfWidth: y === 0 || y === -480 ? 12.0 : STREET_HALF_WIDTH });
   }
   for (const x of AVENUE_COORDS) {
-    CITY_STREETS.push({ axis: 'y', coord: x, min: -460, max: 460, halfWidth: x === 0 ? 11.5 : STREET_HALF_WIDTH });
+    CITY_STREETS.push({ axis: 'y', coord: x, min: -680, max: 680, halfWidth: x === 0 || x === 640 ? 12.0 : STREET_HALF_WIDTH });
   }
-  // Horizon International Airport Runway (South-West Drag Strip at Y = -420, X = -440..+240)
-  CITY_STREETS.push({ axis: 'x', coord: -420, min: -440, max: 240, halfWidth: 16.0, isRunway: true });
+  // Dense inner city cross-streets through São Paulo Midtown & Copacabana districts
+  for (const sub of [-240, -80, 80, 240, 400, 560]) {
+    CITY_STREETS.push({ axis: 'x', coord: sub, min: -320, max: 640, halfWidth: 6.2, isSideStreet: true });
+    CITY_STREETS.push({ axis: 'y', coord: sub, min: -320, max: 320, halfWidth: 6.2, isSideStreet: true });
+  }
+  // Guarulhos International Airport Runway (South Drag Strip at Y = -720, X = -680..+340)
+  CITY_STREETS.push({ axis: 'x', coord: -720, min: -680, max: 340, halfWidth: 16.0, isRunway: true });
 
   const RACE_ROUTES = {
     circuit: [
-      [0, 0, 0], [160, 0, 0], [320, 0, 0], [320, 160, 0], [320, 320, 0],
-      [160, 320, 0], [0, 320, 0], [-160, 320, 0], [-160, 160, 0], [-160, 0, 0]
+      [0, 0, 0], [320, 0, 0], [640, 0, 0], [640, 320, 0], [320, 480, 0],
+      [-160, 480, 0], [-480, 480, 0], [-480, 160, 0], [-320, 0, 0]
     ],
     sprint: [
-      [-320, 0, 0], [-160, 0, 0], [0, 0, 0], [160, 0, 0], [320, 0, 0], [320, 160, 0], [320, 320, 0]
+      [-640, 0, 0], [-320, 0, 0], [0, 0, 0], [320, 0, 0], [640, 0, 0], [640, 320, 0]
     ],
     drift: [
-      [-320, -320, 0], [-320, -160, 0], [-320, 0, 0], [-320, 160, 0], [-160, 160, 0], [-160, 0, 0], [-160, -160, 0], [-160, -320, 0]
+      [-480, -320, 0], [-480, -160, 0], [-480, 0, 0], [-320, 0, 0], [-320, -160, 0], [-320, -320, 0]
     ],
     timetrial: [
-      [0, -320, 0], [320, -320, 0], [320, 0, 0], [320, 320, 0], [0, 320, 0], [-320, 320, 0], [-320, 0, 0], [-320, -320, 0]
+      [640, -480, 0], [640, 0, 0], [640, 480, 0], [0, 640, 0], [-640, 480, 0], [-640, -480, 0], [0, -640, 0]
     ],
     drag: [
-      [-400, -420, 0], [-200, -420, 0], [0, -420, 0], [210, -420, 0]
+      [-620, -720, 0], [-300, -720, 0], [0, -720, 0], [310, -720, 0]
     ],
     freeroam: [
-      [0, 0, 0], [160, 0, 0], [160, 160, 0], [0, 160, 0]
+      [0, 0, 0], [320, 0, 0], [640, 160, 0], [320, 320, 0]
     ]
   };
 
-  // GTA-Style Districts & Fast-Travel Landmarks
+  // Brazil Horizon Iconic Districts & Fast-Travel Landmarks
   const WORLD_REGIONS = [
-    { id: 'downtown', name: 'Downtown Los Apex', type: 'Street GP Hub', pos: [0, 0, 0], mode: 'circuit', desc: 'Skyscraper core, neon billboards & 4-lane Horizon Blvd' },
-    { id: 'airport', name: 'Horizon Int. Airport', type: 'Drag Strip (800m)', pos: [-400, -420, 0], mode: 'drag', desc: 'Top-speed runway trap & 1/2-mile drag racing' },
-    { id: 'docks', name: 'Terminal Drift Docks', type: 'Harbor Drift Zone', pos: [-320, -160, 0], mode: 'drift', desc: 'Industrial street hairpins for big drift combos' },
-    { id: 'bayfront', name: 'Vespucci Bayfront', type: 'Coastal Ocean Hwy', pos: [320, 160, 0], mode: 'timetrial', desc: 'Oceanfront boulevard overlooking the bay' },
-    { id: 'vinewood', name: 'Vinewood Midtown', type: 'Boulevard Sprint', pos: [-320, 0, 0], mode: 'sprint', desc: 'West-to-East express sprint into Downtown' },
-    { id: 'park', name: 'Central Horizon Park', type: 'Open World Free Roam', pos: [160, 160, 0], mode: 'freeroam', desc: 'Free drive anywhere, traffic & missions' }
+    { id: 'paulista', name: 'São Paulo — Av. Paulista', type: 'Financial & Shops Core', pos: [0, 0, 0], mode: 'circuit', desc: 'Dense skyscrapers, MASP museum portal, cafes & 24/7 street shops' },
+    { id: 'copacabana', name: 'Rio — Copacabana Coast', type: 'Atlantic Oceanfront', pos: [640, 160, 0], mode: 'timetrial', desc: 'Av. Atlântica beaches, pier yachts, Sugarloaf & Cristo Redentor' },
+    { id: 'interlagos', name: 'Interlagos GP District', type: 'Motorsport Circuit', pos: [-480, 480, 0], mode: 'circuit', desc: 'High-speed São Paulo Grand Prix sweeping corners' },
+    { id: 'brasilia', name: 'Brasília — Eixo Monumental', type: 'Grand Capital Plaza', pos: [0, -480, 0], mode: 'sprint', desc: 'Wide 6-lane avenue & National Congress Twin Towers' },
+    { id: 'guarulhos', name: 'Guarulhos Int. Runway', type: '1,000m Hypercar Drag', pos: [-620, -720, 0], mode: 'drag', desc: 'Full-throttle top-speed runway strip & speed trap' },
+    { id: 'santos', name: 'Santos Port Drift Docks', type: 'Harbor Drift Zone', pos: [-480, -160, 0], mode: 'drift', desc: 'Tight port street corners tuned for drift chains' },
+    { id: 'amazon', name: 'Ibirapuera & Amazon Edge', type: 'Park & Forest Rim', pos: [-480, 0, 0], mode: 'freeroam', desc: 'Lush tropical parklands, wildlife hills & open city roam' }
   ];
 
-  // GTA-Style Missions with Cash & XP Rewards
+  // Brazil Missions with Cash & XP Rewards
   const MISSIONS = [
     {
       id: 'courier_rush',
-      title: 'Midnight Syndicate Courier',
+      title: 'Paulista Syndicate Courier',
       type: 'CHECKPOINT RUSH',
-      timeLimit: 75,
-      rewardCredits: 35000,
-      rewardXp: 450,
-      desc: 'Hit all 4 downtown drop points before the 75s timer expires.',
+      timeLimit: 85,
+      rewardCredits: 42000,
+      rewardXp: 500,
+      desc: 'Deliver express cargo from Av. Paulista to Copacabana Beach before time runs out.',
       startPos: [0, 0, 0],
-      targets: [[160, 0, 0], [320, 160, 0], [160, 320, 0], [-160, 160, 0]]
+      targets: [[320, 0, 0], [640, 160, 0], [480, 480, 0], [0, 320, 0]]
     },
     {
       id: 'speed_trap',
-      title: 'Airport Runway Speed Trap',
+      title: 'Guarulhos Runway Speed Trap',
       type: 'SPEED CAMERA',
-      timeLimit: 35,
-      targetSpeedKmh: 260,
-      rewardCredits: 45000,
-      rewardXp: 600,
-      desc: 'Blast down Horizon Airport Runway and hit 260+ km/h before the end beacon.',
-      startPos: [-400, -420, 0],
-      targets: [[200, -420, 0]]
+      timeLimit: 38,
+      targetSpeedKmh: 280,
+      rewardCredits: 55000,
+      rewardXp: 650,
+      desc: 'Blast down Guarulhos Runway and hit 280+ km/h before the end beacon.',
+      startPos: [-620, -720, 0],
+      targets: [[290, -720, 0]]
     },
     {
       id: 'drift_king',
-      title: 'Harbor Drift Takeover',
+      title: 'Santos Harbor Drift King',
       type: 'DRIFT SCORE',
       timeLimit: 60,
       targetDriftScore: 1800,
-      rewardCredits: 40000,
-      rewardXp: 520,
-      desc: 'Use handbrake & throttle at Harbor Docks to score 1,800 drift points in 60s.',
-      startPos: [-320, -160, 0],
-      targets: [[-320, 0, 0]]
+      rewardCredits: 45000,
+      rewardXp: 550,
+      desc: 'Use handbrake & throttle at Santos Docks to score 1,800 drift points in 60s.',
+      startPos: [-480, -160, 0],
+      targets: [[-480, 0, 0]]
     },
     {
       id: 'vip_escort',
-      title: 'VIP Clean Delivery',
+      title: 'Brasília → Rio VIP Delivery',
       type: 'PRECISION DRIVE',
-      timeLimit: 80,
+      timeLimit: 95,
       minIntegrity: 0.85,
-      rewardCredits: 30000,
-      rewardXp: 400,
-      desc: 'Deliver the hypercar from Midtown to Vespucci Bayfront with >85% integrity.',
-      startPos: [-320, 0, 0],
-      targets: [[320, 160, 0]]
+      rewardCredits: 48000,
+      rewardXp: 520,
+      desc: 'Deliver the hypercar from Brasília Plaza to Rio Copacabana with >85% integrity.',
+      startPos: [0, -480, 0],
+      targets: [[640, 160, 0]]
     }
   ];
 
@@ -262,30 +268,30 @@
       const y1 = AVENUE_COORDS[by + 1] - STREET_HALF_WIDTH - 4;
       const cx = (x0 + x1) * 0.5, cy = (y0 + y1) * 0.5;
       const w = x1 - x0, d = y1 - y0;
-      const isPark = (bx === 2 && by === 2) || (bx === 0 && by === 2);
-      const isGasBlock = (bx === 1 && by === 1) || (bx === 3 && by === 2);
+      const isPark = (bx === 5 && by === 5) || (bx === 1 && by === 4) || (bx === 2 && by === 6) || (bx === 4 && by === 1);
+      const isGasBlock = (bx === 3 && by === 3) || (bx === 6 && by === 4) || (bx === 2 && by === 2);
       const buildings = [];
       const shops = [];
       if (!isPark) {
         const slots = [
-          [-w * 0.30, -d * 0.30, 32, 32], [0, -d * 0.33, 28, 22], [w * 0.30, -d * 0.30, 32, 32],
-          [-w * 0.33, 0, 22, 28],                                  [w * 0.33, 0, 22, 28],
-          [-w * 0.30,  d * 0.30, 32, 32], [0,  d * 0.33, 28, 22], [w * 0.30,  d * 0.30, 32, 32]
+          [-w * 0.30, -d * 0.30, 30, 30], [0, -d * 0.34, 26, 20], [w * 0.30, -d * 0.30, 30, 30],
+          [-w * 0.34, 0, 20, 26],                                  [w * 0.34, 0, 20, 26],
+          [-w * 0.30,  d * 0.30, 30, 30], [0,  d * 0.34, 26, 20], [w * 0.30,  d * 0.30, 30, 30]
         ];
         slots.forEach((sl, k) => {
           if (isGasBlock && k === 0) return;
           const seed = (bx * 19 + by * 37 + k * 11) % 100;
           const bxPos = cx + sl[0], byPos = cy + sl[1];
           const distFromCenter = Math.hypot(bxPos, byPos);
-          const isLowShop = (k % 2 === 1) || distFromCenter > 260;
-          const heightScale = distFromCenter < 210 ? 1.55 : (distFromCenter < 320 ? 1.0 : 0.72);
+          const isLowShop = (k % 2 === 1) || distFromCenter > 420;
+          const heightScale = distFromCenter < 280 ? 1.55 : (distFromCenter < 480 ? 1.0 : 0.72);
           const h = isLowShop ? (7.5 + (seed % 9)) : (24 + (seed % 56)) * heightScale;
-          const bw = sl[2] + (seed % 8);
-          const bd = sl[3] + ((seed * 3) % 8);
+          const bw = sl[2] + (seed % 7);
+          const bd = sl[3] + ((seed * 3) % 7);
           const style = (seed + k) % 4;
           buildings.push({ x: bxPos, y: byPos, w: bw, d: bd, h, style, seed, isShop: true });
           const faceY = sl[1] < 0 ? byPos - bd * 0.5 - 1.2 : byPos + bd * 0.5 + 1.2;
-          shops.push({ x: bxPos, y: faceY, w: bw * 0.72, awningTint: (seed + k) % 3 });
+          shops.push({ x: bxPos, y: faceY, w: bw * 0.70, awningTint: (seed + k) % 3 });
         });
       }
       CITY_BLOCKS.push({
@@ -295,6 +301,7 @@
       });
     }
   }
+  const customRoadPolylines = [];
 
   const WEATHER_PRESETS = {
     Clear: { grip: 1.00, wetness: 0.0, fog: 0.00050, rain: 0, snow: 0 },
@@ -417,92 +424,106 @@
       return zClear;
     };
 
-    // Sculpted longitudinal body profile (22 x-stations with open wheel arches + fender humps + waist taper)
+    // Sculpted 30-station continuous automotive body with smooth curved shoulders, flared wheel arches & nose/tail domes
     const xStations = [];
-    const steps = 22;
-    for (let i = 0; i <= steps; i++) xStations.push(lerp(hl * 1.03, -hl * 1.02, i / steps));
+    const steps = 30;
+    for (let i = 0; i <= steps; i++) xStations.push(lerp(hl * 1.04, -hl * 1.03, i / steps));
 
     const bodyRings = xStations.map(x => {
-      const u = (hl - x) / (2 * hl); // 0=nose, 1=tail
+      const u = clamp((hl * 1.04 - x) / (2.07 * hl), 0, 1); // 0=nose, 1=tail
       const zBotArch = wheelArchZ(x);
-      const inArch = zBotArch > zClear + 0.04;
-      const fenderBump = (Math.exp(-((x - frontX) ** 2) / 0.24) * (isPorsche ? 0.085 : 0.045)) +
-                         (Math.exp(-((x - rearX) ** 2) / 0.28) * 0.055);
-      const waistScallop = (!inArch && x < frontX - archR * 0.7 && x > rearX + archR * 0.7 && !isJdmOrMuscle) ? 0.915 : 1.0;
-      const noseTaper = u < 0.16 ? smoothstep(u / 0.16) * 0.24 + 0.76 : 1.0;
-      const tailTaper = u > 0.86 ? (1 - smoothstep((u - 0.86) / 0.14) * 0.16) : 1.0;
-      const latHalf = hw * wide * noseTaper * tailTaper * waistScallop;
-      const lowerEdgeY = inArch ? sillInnerY * 0.92 : latHalf * 0.93;
+      const inArch = zBotArch > zClear + 0.035;
+      const archFlare = (Math.exp(-((x - frontX) ** 2) / (archR * archR * 0.85)) + Math.exp(-((x - rearX) ** 2) / (archR * archR * 0.85))) * 0.045;
+      const fenderBump = (Math.exp(-((x - frontX) ** 2) / 0.22) * (isPorsche ? 0.095 : 0.050)) +
+                         (Math.exp(-((x - rearX) ** 2) / 0.26) * 0.065);
+      const waistScallop = (!inArch && x < frontX - archR * 0.65 && x > rearX + archR * 0.65 && !isJdmOrMuscle) ? 0.90 : 1.0;
+      const noseRound = u < 0.14 ? Math.sin((u / 0.14) * Math.PI * 0.5) * 0.36 + 0.64 : 1.0;
+      const tailRound = u > 0.88 ? Math.sin(((1 - u) / 0.12) * Math.PI * 0.5) * 0.24 + 0.76 : 1.0;
+      const latHalf = hw * wide * noseRound * tailRound * waistScallop + archFlare * (inArch ? 0.6 : 0.25);
+      const lowerEdgeY = inArch ? sillInnerY * 0.88 : latHalf * 0.89;
 
-      let hoodZ;
-      if (u < 0.25) {
-        const s0 = isWedge ? 0.22 : (isJdmOrMuscle ? 0.42 : 0.29);
-        hoodZ = zClear + h * lerp(s0, isJdmOrMuscle ? 0.56 : 0.49, smoothstep(u / 0.25));
-      } else if (u < 0.72) {
-        hoodZ = zClear + h * lerp(isJdmOrMuscle ? 0.56 : 0.49, 0.57, (u - 0.25) / 0.47);
+      let deckZ;
+      if (u < 0.27) {
+        const s0 = isWedge ? 0.16 : (isJdmOrMuscle ? 0.38 : 0.25);
+        deckZ = zClear + h * lerp(s0, isJdmOrMuscle ? 0.55 : 0.48, smoothstep(u / 0.27));
+      } else if (u < 0.74) {
+        deckZ = zClear + h * lerp(isJdmOrMuscle ? 0.55 : 0.48, 0.57, (u - 0.27) / 0.47);
       } else {
-        hoodZ = zClear + h * lerp(0.57, isJdmOrMuscle ? 0.51 : 0.53, (u - 0.72) / 0.28);
+        deckZ = zClear + h * lerp(0.57, isJdmOrMuscle ? 0.49 : 0.51, smoothstep((u - 0.74) / 0.26));
       }
-      const centerDip = (isPorsche || sil === 'pagani_twin') && u < 0.28 ? -0.045 : (sil === 'muscle' && u > 0.08 && u < 0.30 ? 0.05 : 0.0);
-      const shoulderZ = hoodZ + fenderBump;
-      const shoulderY = latHalf * 0.85;
-      const midY = latHalf * 0.99;
-      const midZ = lerp(zBotArch, shoulderZ, 0.58);
+      const centerDip = (isPorsche || sil === 'pagani_twin') && u < 0.28 ? -0.05 : (sil === 'muscle' && u > 0.08 && u < 0.30 ? 0.05 : 0.0);
+      const shZ = deckZ + fenderBump;
+      const midZ = lerp(zBotArch, shZ, 0.54);
 
+      // Smooth cosine-blended 16-point cross-section (curved tumblehome & rounded beltline)
       return [
         [x, -lowerEdgeY, zBotArch],
-        [x, -lerp(lowerEdgeY, midY, 0.65), lerp(zBotArch, midZ, 0.45)],
-        [x, -midY, midZ],
-        [x, -lerp(midY, shoulderY, 0.55), lerp(midZ, shoulderZ, 0.75)],
-        [x, -shoulderY * 0.72, shoulderZ + 0.015],
-        [x,  0.0, hoodZ + centerDip + 0.02],
-        [x,  shoulderY * 0.72, shoulderZ + 0.015],
-        [x,  lerp(midY, shoulderY, 0.55), lerp(midZ, shoulderZ, 0.75)],
-        [x,  midY, midZ],
-        [x,  lerp(lowerEdgeY, midY, 0.65), lerp(zBotArch, midZ, 0.45)],
+        [x, -lerp(lowerEdgeY, latHalf, 0.78), lerp(zBotArch, midZ, 0.38)],
+        [x, -latHalf, midZ],
+        [x, -latHalf * 0.96, lerp(midZ, shZ, 0.48)],
+        [x, -latHalf * 0.84, lerp(midZ, shZ, 0.86)],
+        [x, -latHalf * 0.60, shZ + 0.015],
+        [x, -latHalf * 0.28, deckZ + centerDip + 0.032],
+        [x,  0.0,            deckZ + centerDip + 0.038],
+        [x,  latHalf * 0.28, deckZ + centerDip + 0.032],
+        [x,  latHalf * 0.60, shZ + 0.015],
+        [x,  latHalf * 0.84, lerp(midZ, shZ, 0.86)],
+        [x,  latHalf * 0.96, lerp(midZ, shZ, 0.48)],
+        [x,  latHalf, midZ],
+        [x,  lerp(lowerEdgeY, latHalf, 0.78), lerp(zBotArch, midZ, 0.38)],
         [x,  lowerEdgeY, zBotArch],
         [x,  0.0, zClear + 0.01]
       ];
     });
     addExtrudedRings(body, bodyRings, true);
 
-    // Sculpted Greenhouse / Roof / Fastback Pillars (specific to Hypercar vs Porsche 911 vs 3-Box Coupe)
-    const cabFwdX = isJdmOrMuscle ? hl * 0.22 : (sil === 'hyper_w16' || sil === 'pagani_twin' ? hl * 0.34 : hl * 0.30);
-    const cabPeakX = isJdmOrMuscle ? -hl * 0.06 : -hl * 0.02;
-    const cabRearX = isPorsche ? -hl * 0.86 : (isJdmOrMuscle ? -hl * 0.56 : -hl * 0.78);
+    // Sleek Smooth Fastback Canopy (10-station rounded dome windshield -> roof -> rear haunch buttresses)
+    const cabFwdX = isJdmOrMuscle ? hl * 0.22 : (sil === 'hyper_w16' || sil === 'pagani_twin' ? hl * 0.36 : hl * 0.32);
+    const cabPeakX = isJdmOrMuscle ? -hl * 0.05 : -hl * 0.02;
+    const cabRearX = isPorsche ? -hl * 0.88 : (isJdmOrMuscle ? -hl * 0.58 : -hl * 0.82);
     const roofZ = zClear + h * car.cabinScale;
-    const buildCabRing = (x, wB, wT, zB, zT) => [
-      [x, -wB, zB], [x, -lerp(wB, wT, 0.55), lerp(zB, zT, 0.55)], [x, -wT * 0.68, zT],
-      [x, 0, zT + 0.025],
-      [x,  wT * 0.68, zT], [x,  lerp(wB, wT, 0.55), lerp(zB, zT, 0.55)], [x,  wB, zB]
-    ];
-    addExtrudedRings(body, [
-      buildCabRing(cabFwdX, hw * 0.73, hw * 0.62, zClear + h * 0.49, zClear + h * 0.57),
-      buildCabRing(lerp(cabFwdX, cabPeakX, 0.65), hw * 0.74, hw * 0.57, zClear + h * 0.52, roofZ * 0.94),
-      buildCabRing(cabPeakX, hw * 0.73, hw * 0.55, zClear + h * 0.54, roofZ),
-      buildCabRing(lerp(cabPeakX, cabRearX, 0.55), hw * 0.73, hw * 0.54, zClear + h * 0.54, isJdmOrMuscle ? roofZ * 0.95 : roofZ * 0.84),
-      buildCabRing(cabRearX, hw * 0.74, hw * 0.62, zClear + h * 0.52, zClear + h * 0.58)
-    ], true);
+    const cabStations = [];
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10;
+      const cx = lerp(cabFwdX, cabRearX, t);
+      const slopeCurve = t < 0.38
+        ? Math.sin((t / 0.38) * Math.PI * 0.5)
+        : (t > 0.65 ? Math.cos(((t - 0.65) / 0.35) * Math.PI * 0.5) * (isJdmOrMuscle ? 0.86 : 1.0) : 1.0);
+      const zB = zClear + h * lerp(0.47, 0.53, t);
+      const zT = lerp(zB + 0.04, roofZ, slopeCurve);
+      const wB = hw * lerp(0.75, 0.72, Math.abs(t - 0.45));
+      const wT = hw * lerp(0.60, 0.51, slopeCurve);
+      cabStations.push([
+        [cx, -wB, zB],
+        [cx, -lerp(wB, wT, 0.45), lerp(zB, zT, 0.48)],
+        [cx, -wT * 0.76, lerp(zB, zT, 0.88)],
+        [cx, -wT * 0.36, zT + 0.02],
+        [cx,  0.0,       zT + 0.032],
+        [cx,  wT * 0.36, zT + 0.02],
+        [cx,  wT * 0.76, lerp(zB, zT, 0.88)],
+        [cx,  lerp(wB, wT, 0.45), lerp(zB, zT, 0.48)],
+        [cx,  wB, zB]
+      ]);
+    }
+    addExtrudedRings(body, cabStations, true);
 
-    // Aerodynamic Wing Mirrors + Bugatti C-Loop / Hypercar Roof Scoop / JDM Trunk Deck
-    addBox(body.verts, body.norms, body.tris, cabFwdX - 0.14, -hw * 0.94, zClear + h * 0.57, 0.08, 0.11, 0.032);
-    addBox(body.verts, body.norms, body.tris, cabFwdX - 0.14,  hw * 0.94, zClear + h * 0.57, 0.08, 0.11, 0.032);
+    // Aerodynamic Wing Mirrors + Bugatti C-Loop / Hypercar Roof Scoop / Shark Fin
+    addBox(body.verts, body.norms, body.tris, cabFwdX - 0.14, -hw * 0.94, zClear + h * 0.56, 0.08, 0.11, 0.026);
+    addBox(body.verts, body.norms, body.tris, cabFwdX - 0.14,  hw * 0.94, zClear + h * 0.56, 0.08, 0.11, 0.026);
     if (car.class === 'Hypercar') {
-      addBox(body.verts, body.norms, body.tris, -hl * 0.25, 0, roofZ + 0.03, 0.36, 0.15, 0.045);
+      addBox(body.verts, body.norms, body.tris, -hl * 0.25, 0, roofZ + 0.025, 0.36, 0.14, 0.04);
     }
     if (car.id === 'koenigsegg_jesko') {
       addBox(body.verts, body.norms, body.tris, -hl * 0.52, 0, roofZ * 0.86, 0.42, 0.018, 0.13);
     }
     sections.push(body);
 
-    // Sweeping Curved Glass Canopy (Windshield, Side Windows, Rear Engine Louvre Glass)
+    // Curved Panoramic Glass Canopy (Inset flush just outside paint pillars for windshield/windows)
     const glass = mkSec(1);
-    addExtrudedRings(glass, [
-      buildCabRing(cabFwdX + 0.06, hw * 0.72, hw * 0.61, zClear + h * 0.49, zClear + h * 0.55),
-      buildCabRing(lerp(cabFwdX, cabPeakX, 0.72), hw * 0.76, hw * 0.59, zClear + h * 0.52, roofZ * 0.92),
-      buildCabRing(lerp(cabPeakX, cabRearX, 0.45), hw * 0.76, hw * 0.58, zClear + h * 0.54, isJdmOrMuscle ? roofZ * 0.91 : roofZ * 0.82),
-      buildCabRing(cabRearX + 0.06, hw * 0.72, hw * 0.60, zClear + h * 0.52, zClear + h * 0.56)
-    ], true);
+    addExtrudedRings(glass, cabStations.map(ring => ring.map((pt, k) => {
+      if (k === 0 || k === 8) return [pt[0], pt[1] * 0.98, pt[2]];
+      return [pt[0] + (pt[0] > cabPeakX ? 0.05 : -0.04), pt[1] * 1.025, pt[2] - 0.008];
+    })), true);
     sections.push(glass);
 
     // Cockpit Interior & Sport Seats
@@ -628,14 +649,22 @@
     for (let w = 0; w < 4; w++) {
       const isLeft = w === 0 || w === 2;
       const tire = mkSec(12), rim = mkSec(13), brk = mkSec(14);
-      addCyl(tire.verts, tire.norms, tire.tris, 0, 0, 0, car.tireR, 0.29, 28, 1);
-      addCyl(rim.verts, rim.norms, rim.tris, 0, 0, 0, car.tireR * 0.68, 0.25, 24, 1);
-      const side = isLeft ? -0.125 : 0.125;
+      // Rounded tire tread + curved sidewalls (3-band rubber contour) + inner wheel barrel
+      addCyl(tire.verts, tire.norms, tire.tris, 0, 0, 0, car.tireR, 0.24, 32, 1);
+      addCyl(tire.verts, tire.norms, tire.tris, 0, 0, 0, car.tireR * 0.95, 0.295, 32, 1);
+      addCyl(tire.verts, tire.norms, tire.tris, 0, 0, 0, car.tireR * 0.69, 0.26, 28, 1);
+      // Outer metallic lip + sculpted twin spokes + center hub + drilled rotor + caliper
+      const side = isLeft ? -0.128 : 0.128;
+      addCyl(rim.verts, rim.norms, rim.tris, 0, side * 0.92, 0, car.tireR * 0.72, 0.032, 28, 1);
+      addCyl(rim.verts, rim.norms, rim.tris, 0, side * 0.88, 0, car.tireR * 0.18, 0.045, 16, 1);
       for (let i = 0; i < spokes; i++) {
         const a = (2 * Math.PI * i) / spokes;
-        addBox(rim.verts, rim.norms, rim.tris, Math.cos(a) * car.tireR * 0.34, side, Math.sin(a) * car.tireR * 0.34, car.tireR * 0.23, 0.014, 0.018);
+        const dx = Math.cos(a) * car.tireR * 0.42, dz = Math.sin(a) * car.tireR * 0.42;
+        addBox(rim.verts, rim.norms, rim.tris, dx * 0.72, side, dz * 0.72, car.tireR * 0.24, 0.012, 0.016);
+        addBox(rim.verts, rim.norms, rim.tris, Math.cos(a + 0.14) * car.tireR * 0.40, side, Math.sin(a + 0.14) * car.tireR * 0.40, car.tireR * 0.16, 0.010, 0.012);
       }
-      addCyl(brk.verts, brk.norms, brk.tris, 0, isLeft ? 0.04 : -0.04, 0, car.tireR * 0.48, 0.03, 18, 1);
+      addCyl(brk.verts, brk.norms, brk.tris, 0, isLeft ? 0.04 : -0.04, 0, car.tireR * 0.49, 0.032, 22, 1);
+      addBox(brk.verts, brk.norms, brk.tris, -car.tireR * 0.36, isLeft ? -0.04 : 0.04, car.tireR * 0.12, 0.075, 0.042, 0.11);
       wheels.push([tire, rim, brk]);
     }
 
@@ -673,12 +702,12 @@
     [0.20, 0.34, 0.48, 1], [0.85, 0.85, 0.88, 1], [0.28, 0.30, 0.34, 1]
   ];
   const trafficCars = [];
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 36; i++) {
     const axis = i % 2 === 0 ? 'x' : 'y';
     const laneCoord = AVENUE_COORDS[i % AVENUE_COORDS.length];
     const dir = (i % 4 < 2) ? 1 : -1;
     const laneOffset = dir * 4.2;
-    const prog = -380 + ((i * 73) % 760);
+    const prog = -640 + ((i * 113) % 1280);
     trafficCars.push({
       axis, laneCoord, dir, laneOffset, prog,
       pos: axis === 'x' ? [prog, laneCoord - laneOffset, 0.04] : [laneCoord + laneOffset, prog, 0.04],
@@ -883,20 +912,7 @@
     sim.car.pos[1] = clamp(sim.car.pos[1] + sim.car.vy * dt, -CITY_LIMIT, CITY_LIMIT);
     sim.car.pos[2] = 0.04;
 
-    for (const blk of CITY_BLOCKS) {
-      if (blk.isPark) continue;
-      for (const b of blk.buildings) {
-        const hx = b.w * 0.5 + 1.15, hy = b.d * 0.5 + 1.15;
-        const dx = sim.car.pos[0] - b.x, dy = sim.car.pos[1] - b.y;
-        if (Math.abs(dx) < hx && Math.abs(dy) < hy) {
-          const ox = hx - Math.abs(dx), oy = hy - Math.abs(dy);
-          if (ox < oy) { sim.car.pos[0] += dx > 0 ? ox : -ox; sim.car.vx *= -0.35; }
-          else { sim.car.pos[1] += dy > 0 ? oy : -oy; sim.car.vy *= -0.35; }
-          if (speed > 6) sim.car.integrity = Math.max(0.15, sim.car.integrity - 0.05);
-        }
-      }
-    }
-
+    // Open clean city blocks — no building collision clutter
     sim.car.pitchDeg = lerp(sim.car.pitchDeg, clamp(-ax * 0.20, -3.5, 3.5), dt * 10);
     sim.car.rollDeg = lerp(sim.car.rollDeg, clamp(vFwd * sim.car.yawRate * 0.22, -4.5, 4.5), dt * 10);
     sim.car.driftAngle = speed > 3 ? Math.atan2(vLat, Math.abs(vFwd) + 0.5) * RAD : 0;
@@ -1018,8 +1034,8 @@
       tc.braking = distToPlayer < 16.0;
       const curSpd = tc.braking ? tc.speedMs * 0.25 : tc.speedMs;
       tc.prog += tc.dir * curSpd * dt;
-      if (tc.prog > 430) tc.prog = -430;
-      if (tc.prog < -430) tc.prog = 430;
+      if (tc.prog > 660) tc.prog = -660;
+      if (tc.prog < -660) tc.prog = 660;
       tc.pos[0] = tc.axis === 'x' ? tc.prog : (tc.laneCoord + tc.laneOffset);
       tc.pos[1] = tc.axis === 'x' ? (tc.laneCoord - tc.laneOffset) : tc.prog;
       tc.spin = (tc.spin + (curSpd / 0.34) * dt) % (2 * Math.PI);
@@ -1292,6 +1308,12 @@
       sim.meshVersion++; saveCareer();
       return { ok: true };
     }
+    if (a === 'importGeoJsonRoads') {
+      const pts = Array.isArray(body.polylines) ? body.polylines : [];
+      customRoadPolylines.length = 0;
+      pts.slice(0, 400).forEach(pl => customRoadPolylines.push(pl));
+      return { ok: true, count: customRoadPolylines.length };
+    }
     if (a === 'garageTune') {
       p.rideHeightMm = body.rideHeightMm || 0; p.camber = body.camber || -1.2;
       p.finalDrive = body.finalDrive || 1.0; p.brakeBias = body.brakeBias || 0.64; p.diffLock = body.diffLock || 0.5;
@@ -1308,7 +1330,7 @@
         const route = getActiveRoute();
         return {
           cityStreets: CITY_STREETS, cityBlocks: CITY_BLOCKS, raceRoutes: RACE_ROUTES,
-          centerline: route, regions: WORLD_REGIONS, missions: MISSIONS,
+          customRoadPolylines, centerline: route, regions: WORLD_REGIONS, missions: MISSIONS,
           checkpoints: route.map((pos, index) => ({ index, pos })),
           catalog: CATALOG.map(c => ({ ...c, ...getStats(c.id) }))
         };
