@@ -257,3 +257,10 @@ html, body {
 }
 .rankings-table td { padding: 9px 8px; border-bottom: 1px solid rgba(255,255,255,0.08); color: #e2ecf8; }
 .rankings-table tr:hover td { background: rgba(0, 216, 255, 0.08); }
+
+.city-search-input {
+  width: 100%; padding: 7px 10px; border-radius: 7px; background: #0c1424;
+  border: 1px solid rgba(56, 189, 248, 0.35); color: #eef3fb; font-size: 12px; outline: none;
+}
+.region-list-inner { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; flex: 1; }
+.car-thumb { width: 52px; height: 34px; object-fit: cover; border-radius: 5px; border: 1px solid rgba(255,255,255,0.2); margin-right: 8px; flex-shrink: 0; }

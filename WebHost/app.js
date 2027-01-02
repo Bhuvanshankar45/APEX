@@ -525,6 +525,8 @@
 
   // ---- City Environment & Traffic Signals ----
   let worldData = null;
+  let brazilMapData = null;
+  let mapViewMode = 'brazil'; // 'brazil' (27 States & 5,570 Cities) or 'streets' (Local Avenues)
   let cityRoadMesh=null, cityDashesMesh=null, cityYellowMesh=null, cityCrosswalkMesh=null;
   let citySidewalkMesh=null, cityParkMesh=null, cityTreeTrunkMesh=null, cityTreeLeafMesh=null;
   let cityLampPoleMesh=null, cityLampBulbMesh=null, signalGreenMesh=null, signalRedMesh=null;
@@ -921,6 +923,19 @@
   document.getElementById('rankBrandSelect').onchange = () => renderRankingsTable();
   document.getElementById('sortCarsSelect').onchange = () => renderShowroomList();
   document.getElementById('brandFilterSelect').onchange = () => renderShowroomList();
+  document.getElementById('btnViewBrazil').onclick = () => {
+    mapViewMode = 'brazil';
+    document.getElementById('btnViewBrazil').classList.add('active');
+    document.getElementById('btnViewStreets').classList.remove('active');
+    renderRegionAndCityList();
+  };
+  document.getElementById('btnViewStreets').onclick = () => {
+    mapViewMode = 'streets';
+    document.getElementById('btnViewStreets').classList.add('active');
+    document.getElementById('btnViewBrazil').classList.remove('active');
+    renderRegionAndCityList();
+  };
+  document.getElementById('citySearchInput').oninput = () => renderRegionAndCityList();
   const triggerGlbUpload = () => document.getElementById('glbFileInput').click();
   document.getElementById('btnImportGlb').onclick = triggerGlbUpload;
   document.getElementById('btnImportGlbTop').onclick = triggerGlbUpload;
@@ -1036,6 +1051,44 @@
   };
 
   function drawCityMapBase(ctx, W, H, s, isFull) {
+    if (isFull && mapViewMode === 'brazil' && brazilMapData && brazilMapData.states) {
+      // Render Actual Brazil 27-State Polygons & 5,570 Cities from Kaggle dataset
+      ctx.fillStyle = '#061527'; ctx.fillRect(0, 0, W, H);
+      const [minLon, minLat, maxLon, maxLat] = brazilMapData.bbox || [-74.0, -33.8, -28.8, 5.3];
+      const pad = 26;
+      const scale = Math.min((W - pad*2) / (maxLon - minLon), (H - pad*2) / (maxLat - minLat));
+      const ox = (W - (maxLon - minLon) * scale) * 0.5;
+      const oy = (H - (maxLat - minLat) * scale) * 0.5;
+      const toBr = (lon, lat) => [ox + (lon - minLon) * scale, oy + (maxLat - lat) * scale];
+
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)'; ctx.lineWidth = 1.2;
+      ctx.fillStyle = 'rgba(20, 66, 54, 0.86)';
+      brazilMapData.states.forEach(st => {
+        (st.rings || []).forEach(ring => {
+          ctx.beginPath();
+          ring.forEach((pt, idx) => { const [x, y] = toBr(pt[0], pt[1]); if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        });
+      });
+
+      // Plot all 5,570 cities + highlight 27 Capitals
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.25)';
+      (brazilMapData.cities || []).forEach(c => {
+        const [x, y] = toBr(c[2], c[1]);
+        if (c[3] === 1) return;
+        ctx.fillRect(x, y, 1.4, 1.4);
+      });
+      (brazilMapData.cities || []).forEach(c => {
+        if (c[3] !== 1) return;
+        const [x, y] = toBr(c[2], c[1]);
+        ctx.fillStyle = '#ffd54f'; ctx.beginPath(); ctx.arc(x, y, 4.2, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 10px sans-serif'; ctx.fillText(c[0], x + 6, y + 3);
+      });
+      ctx.fillStyle = '#7ae9ff'; ctx.font = 'bold 12px sans-serif';
+      ctx.fillText('BRAZIL — 27 STATES & 5,570 CITIES (KAGGLE DATASET)', 14, 22);
+      return;
+    }
+
     ctx.fillStyle = '#070f1c'; ctx.fillRect(0, 0, W, H);
     const toMap = p => isFull
       ? [W*0.5 + (p[0]/860)*(W*0.44), H*0.5 - (p[1]/820)*(H*0.44)]
@@ -1117,6 +1170,23 @@
   wmCanvas.addEventListener('click', e => {
     const rect = wmCanvas.getBoundingClientRect();
     const cx = ((e.clientX - rect.left) / rect.width) * wmCanvas.width, cy = ((e.clientY - rect.top) / rect.height) * wmCanvas.height;
+    if (mapViewMode === 'brazil' && brazilMapData && brazilMapData.cities) {
+      const [minLon, minLat, maxLon, maxLat] = brazilMapData.bbox || [-74.0, -33.8, -28.8, 5.3];
+      const pad = 26;
+      const scale = Math.min((wmCanvas.width - pad*2) / (maxLon - minLon), (wmCanvas.height - pad*2) / (maxLat - minLat));
+      const ox = (wmCanvas.width - (maxLon - minLon) * scale) * 0.5, oy = (wmCanvas.height - (maxLat - minLat) * scale) * 0.5;
+      const clickLon = minLon + (cx - ox) / scale, clickLat = maxLat - (cy - oy) / scale;
+      let best = null, bestD = 1e9;
+      for (const c of brazilMapData.cities) {
+        const d = Math.hypot(c[2] - clickLon, c[1] - clickLat);
+        if (d < bestD) { bestD = d; best = c; }
+      }
+      if (best) {
+        postAction({ action:'setBrazilCity', city:best[0], lat:best[1], lon:best[2], capital:best[3] });
+        toggleModal('worldMapModal', false);
+      }
+      return;
+    }
     const wx = ((cx - wmCanvas.width*0.5)/(wmCanvas.width*0.44))*860, wy = ((wmCanvas.height*0.5 - cy)/(wmCanvas.height*0.44))*820;
     if (mapClickMode === 'spawn') {
       postAction({ action:'fastTravel', pos:[wx, wy, 0], mode:'freeroam' });
@@ -1253,10 +1323,11 @@
     const sortBy = document.getElementById('sortCarsSelect') ? document.getElementById('sortCarsSelect').value : 'rank';
     const brand = document.getElementById('brandFilterSelect') ? document.getElementById('brandFilterSelect').value : 'ALL';
     list.innerHTML = '';
-    getFilteredSortedCatalog(sortBy, brand).forEach(v => {
+    getFilteredSortedCatalog(sortBy, brand).slice(0, 120).forEach(v => {
       const tierCls = v.tier === 'S+' ? 'tier-sp' : (v.tier === 'S' ? 'tier-s' : (v.tier === 'A' ? 'tier-a' : 'tier-b'));
       const div = document.createElement('div'); div.className = 'car-card'; div.dataset.id = v.id;
-      div.innerHTML = `<div><span class="rank-badge">#${v.rank}</span><span class="tier-pill ${tierCls}">${v.tier}</span> <strong>${v.name}</strong><div class="car-sub">${v.manufacturer} · ${Math.round(v.hp)} HP · ${Math.round(v.topSpeed)} km/h · PI ${v.pi}</div></div><div>${v.owned ? 'OWNED' : '$'+v.price.toLocaleString()}</div>`;
+      const imgHtml = v.thumb ? `<img class="car-thumb" src="${v.thumb}" loading="lazy" alt=""/>` : '';
+      div.innerHTML = `<div style="display:flex;align-items:center;">${imgHtml}<div><span class="rank-badge">#${v.rank}</span><span class="tier-pill ${tierCls}">${v.tier}</span> <strong>${v.name}</strong><div class="car-sub">${v.manufacturer} · ${Math.round(v.hp)} HP · ${Math.round(v.topSpeed)} km/h · PI ${v.pi}</div></div></div><div>${v.owned ? 'OWNED' : '$'+v.price.toLocaleString()}</div>`;
       div.onclick = () => postAction({ action:'garageSelect', vehicleId:v.id }); list.appendChild(div);
     });
   }
@@ -1267,10 +1338,11 @@
     const sortBy = document.getElementById('rankSortSelect').value;
     const brand = document.getElementById('rankBrandSelect').value;
     body.innerHTML = '';
-    getFilteredSortedCatalog(sortBy, brand).forEach(v => {
+    getFilteredSortedCatalog(sortBy, brand).slice(0, 150).forEach(v => {
       const tierCls = v.tier === 'S+' ? 'tier-sp' : (v.tier === 'S' ? 'tier-s' : (v.tier === 'A' ? 'tier-a' : 'tier-b'));
       const tr = document.createElement('tr');
-      tr.innerHTML = `<td><strong>#${v.rank}</strong></td><td><span class="tier-pill ${tierCls}">${v.tier}</span></td><td><strong>${v.name}</strong></td><td>${v.manufacturer}</td><td>${Math.round(v.hp)}</td><td>${Math.round(v.topSpeed)} km/h</td><td>${v.zeroTo100.toFixed(2)}s</td><td>${v.hpPerTon}</td><td><strong>${v.pi}</strong></td><td><button class="mini-btn">${v.owned ? 'DRIVE' : 'VIEW'}</button></td>`;
+      const imgHtml = v.thumb ? `<img class="car-thumb" src="${v.thumb}" loading="lazy" style="vertical-align:middle;" alt=""/>` : '';
+      tr.innerHTML = `<td><strong>#${v.rank}</strong></td><td><span class="tier-pill ${tierCls}">${v.tier}</span></td><td>${imgHtml}<strong>${v.name}</strong></td><td>${v.manufacturer}</td><td>${Math.round(v.hp)}</td><td>${Math.round(v.topSpeed)} km/h</td><td>${v.zeroTo100.toFixed(2)}s</td><td>${v.hpPerTon}</td><td><strong>${v.pi}</strong></td><td><button class="mini-btn">${v.owned ? 'DRIVE' : 'VIEW'}</button></td>`;
       tr.querySelector('button').onclick = async () => {
         await postAction({ action:'garageSelect', vehicleId:v.id });
         if (v.owned) await postAction({ action:'spawnToTrack' });
@@ -1281,26 +1353,66 @@
     });
   }
 
+  function renderRegionAndCityList() {
+    const regList = document.getElementById('regionList');
+    if (!regList || !worldData) return;
+    const q = (document.getElementById('citySearchInput') ? document.getElementById('citySearchInput').value : '').trim().toLowerCase();
+    regList.innerHTML = '';
+    if (mapViewMode === 'brazil' && brazilMapData && brazilMapData.cities) {
+      const matches = q
+        ? brazilMapData.cities.filter(c => c[0].toLowerCase().includes(q)).slice(0, 45)
+        : brazilMapData.cities.filter(c => c[3] === 1).concat(brazilMapData.cities.slice(0, 15)).slice(0, 40);
+      matches.forEach(c => {
+        const item = document.createElement('div'); item.className = 'region-item';
+        item.innerHTML = `<strong>${c[0]}${c[3]===1?' ★ Capital':''}</strong><small>Lat ${c[1]}, Lon ${c[2]}</small><div class="region-btns"><button class="mini-btn active">Drive in City</button></div>`;
+        item.querySelector('button').onclick = () => {
+          postAction({ action:'setBrazilCity', city:c[0], lat:c[1], lon:c[2], capital:c[3] });
+          toggleModal('worldMapModal', false);
+        };
+        regList.appendChild(item);
+      });
+    } else {
+      (worldData.regions || []).forEach(r => {
+        const item = document.createElement('div'); item.className = 'region-item';
+        item.innerHTML = `<strong>${r.name}</strong><small>${r.type} — ${r.desc}</small><div class="region-btns"></div>`;
+        const btns = item.querySelector('.region-btns');
+        const gpsBtn = document.createElement('button'); gpsBtn.className = 'mini-btn'; gpsBtn.textContent = 'Set GPS';
+        gpsBtn.onclick = () => postAction({ action:'setGps', pos:r.pos });
+        const goBtn = document.createElement('button'); goBtn.className = 'mini-btn active'; goBtn.textContent = 'Fast Travel';
+        goBtn.onclick = () => { postAction({ action:'fastTravel', pos:r.pos, mode:r.mode || 'freeroam' }); toggleModal('worldMapModal', false); };
+        btns.appendChild(gpsBtn); btns.appendChild(goBtn); regList.appendChild(item);
+      });
+    }
+  }
+
   async function loadWorld() {
+    try {
+      const [kCars, bMap] = await Promise.all([
+        fetch('/data/kaggle_cars.json').then(r => r.ok ? r.json() : null).catch(() => null),
+        fetch('/data/brazil_map.json').then(r => r.ok ? r.json() : null).catch(() => null)
+      ]);
+      if (bMap) brazilMapData = bMap;
+      if (kCars && window.ApexStandaloneSim && window.ApexStandaloneSim.loadKaggleCatalog) {
+        window.ApexStandaloneSim.loadKaggleCatalog(kCars);
+      }
+    } catch (_) {}
     worldData = await apiJson('/api/world');
     buildCityMeshes(worldData);
+    // Populate all 42+ Manufacturers dynamically into filter dropdowns
+    const brands = Array.from(new Set((worldData.catalog || []).map(v => v.manufacturer))).sort();
+    ['brandFilterSelect', 'rankBrandSelect'].forEach(id => {
+      const sel = document.getElementById(id);
+      if (!sel) return;
+      sel.innerHTML = '<option value="ALL">All Manufacturers (' + brands.length + ')</option>';
+      brands.forEach(b => { const o = document.createElement('option'); o.value = b; o.textContent = b; sel.appendChild(o); });
+    });
     renderShowroomList();
     renderRankingsTable();
+    renderRegionAndCityList();
     const cmpSel = document.getElementById('compareSelect');
     cmpSel.innerHTML = '';
-    worldData.catalog.forEach(v => {
+    worldData.catalog.slice(0, 60).forEach(v => {
       const opt = document.createElement('option'); opt.value = v.id; opt.textContent = `#${v.rank} ${v.name}`; cmpSel.appendChild(opt);
-    });
-    const regList = document.getElementById('regionList'); regList.innerHTML = '';
-    (worldData.regions || []).forEach(r => {
-      const item = document.createElement('div'); item.className = 'region-item';
-      item.innerHTML = `<strong>${r.name}</strong><small>${r.type} — ${r.desc}</small><div class="region-btns"></div>`;
-      const btns = item.querySelector('.region-btns');
-      const gpsBtn = document.createElement('button'); gpsBtn.className = 'mini-btn'; gpsBtn.textContent = 'Set GPS';
-      gpsBtn.onclick = () => postAction({ action:'setGps', pos:r.pos });
-      const goBtn = document.createElement('button'); goBtn.className = 'mini-btn active'; goBtn.textContent = 'Fast Travel';
-      goBtn.onclick = () => { postAction({ action:'fastTravel', pos:r.pos, mode:r.mode || 'freeroam' }); toggleModal('worldMapModal', false); };
-      btns.appendChild(gpsBtn); btns.appendChild(goBtn); regList.appendChild(item);
     });
     const mGrid = document.getElementById('missionsGrid');
     if (mGrid) {

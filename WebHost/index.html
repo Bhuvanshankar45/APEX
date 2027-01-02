@@ -236,18 +236,23 @@
   <div id="worldMapModal" class="modal-backdrop hidden">
     <div class="modal-card world-map-card glass-panel">
       <div class="modal-head">
-        <h2>BRASIL HORIZON — WORLD MAP &amp; SPAWN SELECTOR</h2>
+        <h2>BRASIL HORIZON — WORLD MAP (5,570 BRAZIL CITIES)</h2>
         <div class="row-inline">
-          <button id="btnMapModeSpawn" class="mini-btn active">CLICK MAP: SPAWN &amp; DRIVE HERE</button>
-          <button id="btnMapModeGps" class="mini-btn">CLICK MAP: SET GPS ROUTE</button>
-          <button id="btnImportGeoJson" class="mini-btn" title="Import OpenStreetMap .geojson roads of any Brazilian city">IMPORT BRAZIL .GEOJSON</button>
+          <button id="btnViewBrazil" class="mini-btn active">BRAZIL MAP (5,570)</button>
+          <button id="btnViewStreets" class="mini-btn">CITY STREETS</button>
+          <button id="btnMapModeSpawn" class="mini-btn active">CLICK: SPAWN HERE</button>
+          <button id="btnMapModeGps" class="mini-btn">CLICK: SET GPS</button>
+          <button id="btnImportGeoJson" class="mini-btn" title="Import OpenStreetMap .geojson roads of any Brazilian city">IMPORT .GEOJSON</button>
           <input type="file" id="geoJsonFileInput" accept=".geojson,.json" class="hidden" />
           <button id="btnCloseMap" class="mini-btn">✕ CLOSE [M]</button>
         </div>
       </div>
       <div class="world-map-body">
         <canvas id="worldMapCanvas" width="760" height="460"></canvas>
-        <div class="region-sidebar" id="regionList"></div>
+        <div class="region-sidebar">
+          <input type="text" id="citySearchInput" class="city-search-input" placeholder="Search all 5,570 Brazil cities..." />
+          <div id="regionList" class="region-list-inner"></div>
+        </div>
       </div>
     </div>
   </div>

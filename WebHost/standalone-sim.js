@@ -146,14 +146,17 @@
     const pwrToWt = c.hp / (c.weight / 1000);
     return Math.round(pwrToWt * 0.44 + c.topSpeed * 0.78 + (10 - c.zeroTo100) * 32 + c.grip * 115);
   }
-  const CATALOG = RAW_CATALOG
-    .map(c => ({ ...c, pi: computeBaseSpecScore(c), hpPerTon: Math.round(c.hp / (c.weight / 1000)) }))
-    .sort((a, b) => b.pi - a.pi)
-    .map((c, idx) => ({
-      ...c,
-      rank: idx + 1,
-      tier: idx < 4 ? 'S+' : (idx < 8 ? 'S' : (idx < 11 ? 'A' : 'B'))
-    }));
+  function buildRankedCatalog(list) {
+    return list
+      .map(c => ({ ...c, pi: c.pi || computeBaseSpecScore(c), hpPerTon: c.hpPerTon || Math.round(c.hp / (c.weight / 1000)) }))
+      .sort((a, b) => b.pi - a.pi)
+      .map((c, idx) => ({
+        ...c,
+        rank: idx + 1,
+        tier: c.pi >= 920 ? 'S+' : (c.pi >= 740 ? 'S' : (c.pi >= 600 ? 'A' : (c.pi >= 460 ? 'B' : 'C')))
+      }));
+  }
+  let CATALOG = buildRankedCatalog(RAW_CATALOG);
 
   // ---- Dense 9x9 Brazil Horizon Open-World Street Grid + Side Streets + Guarulhos Runway + Copacabana Ocean ----
   const AVENUE_COORDS = [-640, -480, -320, -160, 0, 160, 320, 480, 640];
@@ -678,16 +681,19 @@
 
   // ---- Profiles, Rivals, Civilian Traffic & Player Progression ----
   const profiles = {};
-  CATALOG.forEach(c => {
+  function ensureProfileFor(c) {
+    if (profiles[c.id]) return profiles[c.id];
     profiles[c.id] = {
       paint: [...c.paint], finish: c.finish, bodyKit: 1,
-      spoiler: (c.class === 'Hypercar' || c.class === 'Racing Car') ? 2 : 1,
+      spoiler: (c.class === 'Hypercar' || c.class === 'Racing Car' || c.hp >= 600) ? 2 : 1,
       rimStyle: 1, tire: c.class === 'Drift Car' ? 4 : 1, exhaust: 2, decal: 0,
       neon: false, neonColor: [0, 0.85, 1, 1], tint: 0.40, rideHeightMm: 0, camber: -1.2,
       engStage: 0, turboStage: 0, brakeStage: 0, transStage: 0, suspStage: 0,
       finalDrive: 1.0, brakeBias: 0.64, diffLock: c.class === 'Drift Car' ? 0.98 : 0.48
     };
-  });
+    return profiles[c.id];
+  }
+  CATALOG.forEach(ensureProfileFor);
 
   const aiRivals = [
     { name: 'Chiron_SS300', car: 'Bugatti Chiron SS', wpIdx: 1, pos: [60, 0, 0], yawDeg: 0, speedMs: 32, spin: 0, lap: 1, color: [0.08, 0.12, 0.22, 1] },
@@ -720,6 +726,7 @@
   const sim = {
     screen: 'drive',
     raceMode: 'freeroam',
+    activeCityName: 'São Paulo, BR',
     weather: 'Clear',
     timeOfDay: 15.5,
     gpsTarget: null,
@@ -1180,7 +1187,7 @@
         trans: sim.car.manualMode ? 'MANUAL' : 'AUTO',
         nitro: sim.car.nitro,
         posText: sim.activeMission ? 'MISSION' : (sim.raceMode === 'drift' ? `${Math.round(sim.car.driftScore)} PTS` : (sim.raceMode === 'freeroam' ? 'FREE ROAM' : '1st / 6')),
-        lapText: sim.activeMission ? `${sim.missionTimeLeft.toFixed(1)}s LEFT` : (sim.raceMode === 'drift' ? `TARGET ${sim.race.driftTarget}` : (sim.raceMode === 'freeroam' ? 'LOS APEX CITY' : `LAP ${sim.race.lap} / ${sim.race.totalLaps}`)),
+        lapText: sim.activeMission ? `${sim.missionTimeLeft.toFixed(1)}s LEFT` : (sim.raceMode === 'drift' ? `TARGET ${sim.race.driftTarget}` : (sim.raceMode === 'freeroam' ? (sim.activeCityName || 'BRASIL HORIZON') : `LAP ${sim.race.lap} / ${sim.race.totalLaps}`)),
         lapTime: fmtTime(sim.race.lapTime),
         bestTime: sim.race.bestTime > 0 ? fmtTime(sim.race.bestTime) : '--:--.---',
         totalTime: fmtTime(sim.race.totalTime),
@@ -1251,6 +1258,20 @@
     if (a === 'setWeather') { if (WEATHER_PRESETS[body.weather]) sim.weather = body.weather; return { ok: true }; }
     if (a === 'setTimeOfDay') { sim.timeOfDay = clamp(Number(body.hour || 15.5), 0, 24); return { ok: true }; }
     if (a === 'setGps') { sim.gpsTarget = body.pos || null; return { ok: true }; }
+    if (a === 'setBrazilCity') {
+      sim.activeCityName = body.city || 'São Paulo, BR';
+      sim.activeMission = null;
+      sim.screen = 'drive';
+      sim.raceMode = 'freeroam';
+      const lat = Number(body.lat || -23.55), lon = Number(body.lon || -46.63);
+      let pos = [0, 0, 0];
+      if (lon > -44.0 && lat < -18.0) pos = [640, 160, 0]; // Coastal Atlantic (Rio/ES)
+      else if (lat > -8.0) pos = [-480, 0, 0]; // North / Amazon
+      else if (lon < -47.0 && lat > -17.0) pos = [0, -480, 0]; // Brasilia / Central
+      else if (lat < -25.0) pos = [-480, 480, 0]; // South GP
+      resetTrackCar(pos);
+      return { ok: true };
+    }
     if (a === 'fastTravel') {
       sim.activeMission = null;
       sim.screen = 'drive';
@@ -1323,7 +1344,66 @@
     return { ok: true };
   }
 
+  const KAGGLE_COLORS = [
+    [0.86, 0.10, 0.12, 1], [0.96, 0.42, 0.04, 1], [0.08, 0.48, 0.88, 1],
+    [0.92, 0.78, 0.08, 1], [0.84, 0.86, 0.90, 1], [0.14, 0.16, 0.22, 1], [0.12, 0.62, 0.42, 1]
+  ];
+  const AUTO_OWNED_KAGGLE = new Set([
+    'k_lamborghini_huracan', 'k_mclaren_720s', 'k_ferrari_488_gtb', 'k_nissan_gt_r',
+    'k_chevrolet_corvette', 'k_chevrolet_camaro', 'k_porsche_911', 'k_dodge_challenger'
+  ]);
+
+  function loadKaggleCatalog(entries) {
+    if (!Array.isArray(entries) || !entries.length) return;
+    const base = RAW_CATALOG.filter(c => ['bugatti_chiron_ss', 'koenigsegg_jesko', 'pagani_huayra_r'].includes(c.id));
+    const converted = entries.map((e, i) => {
+      const sil = e.make === 'Lamborghini' || e.make === 'Ferrari' || e.make === 'McLaren' ? 'lambo_wedge'
+        : (e.make === 'Porsche' ? 'gt_rear' : (e.make === 'Chevrolet' || e.make === 'Dodge' || e.make === 'Ford' ? 'muscle' : 'jdm_coupe'));
+      const cls = e.hp >= 620 ? 'Supercar' : (e.bodyStyle === 'SUV' || e.bodyStyle === 'Pickup' ? 'SUV / Truck' : (e.hp >= 420 ? 'Sports Car' : 'Street'));
+      const c = {
+        id: e.id,
+        name: `${e.make} ${e.model} (${e.year})`,
+        manufacturer: e.make,
+        class: cls,
+        silhouette: sil,
+        price: e.price,
+        owned: AUTO_OWNED_KAGGLE.has(e.id) || e.price <= 65000,
+        hp: e.hp,
+        torque: Math.round(e.hp * 0.94),
+        weight: e.weight,
+        topSpeed: e.topSpeed,
+        zeroTo100: e.zeroTo100,
+        length: clamp(e.lM || 4.6, 3.4, 5.8),
+        width: clamp(e.wM || 1.9, 1.65, 2.2),
+        height: clamp(e.hM || 1.32, 1.08, 1.95),
+        wheelbase: clamp((e.lM || 4.6) * 0.59, 2.2, 3.4),
+        trackWidth: clamp((e.wM || 1.9) * 0.85, 1.45, 1.85),
+        frontBias: e.drive === 'RWD' && e.hp >= 550 ? 0.44 : 0.52,
+        tireR: clamp((e.wheelIn || 19) * 0.0175, 0.30, 0.38),
+        redline: e.hp >= 550 ? 8500 : 7200,
+        idle: 900,
+        gears: [3.40, 2.28, 1.66, 1.28, 1.02, 0.84, 0.70],
+        finalDrive: 3.70,
+        hasTurbo: e.hp >= 350,
+        maxBoost: e.hp >= 600 ? 1.5 : 1.0,
+        maxSteerDeg: 33,
+        grip: e.grip,
+        driftRet: 0.73,
+        noseSlope: sil === 'lambo_wedge' ? 0.52 : 0.32,
+        cabinScale: e.bodyStyle === 'SUV' ? 1.12 : 0.98,
+        paint: KAGGLE_COLORS[i % KAGGLE_COLORS.length],
+        finish: 0,
+        thumb: e.thumb || ''
+      };
+      ensureProfileFor(c);
+      return c;
+    });
+    CATALOG = buildRankedCatalog(base.concat(converted));
+    loadCareer();
+  }
+
   window.ApexStandaloneSim = {
+    loadKaggleCatalog,
     handle(path, opts) {
       const body = opts && opts.body ? JSON.parse(opts.body) : {};
       if (path === '/api/world') {
